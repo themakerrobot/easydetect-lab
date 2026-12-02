@@ -32,7 +32,7 @@
       <h2 data-t-html="title"></h2>
       <p class="lead" data-t="lead"></p>
       <div class="row">
-        <a class="db go" href="https://github.com/themakerrobot/easydetect-lab/releases/latest" target="_blank" rel="noopener" data-t="ctaGet">Windows용 내려받기</a>
+        <a class="db go" id="cta-get" href="https://huggingface.co/leeyunjai/easydetect/tree/main/release" target="_blank" rel="noopener" data-t="ctaGet">Windows용 내려받기</a>
         <a class="db" href="#install" data-t="ctaInstall">설치 방법</a>
       </div>
       <p class="hint lic" data-t="licShort"></p>
@@ -158,7 +158,7 @@ const T = {
     gpuNote: "A GPU is optional: the Intel GPU zip trains on Core Ultra and Arc graphics; with an NVIDIA card, install PyTorch for CUDA once and it is used by itself.",
     instTitle: "Install",
     i1t: "Classroom without the internet (Windows)",
-    i1a: "Download the zip from the <a href=\"https://github.com/themakerrobot/easydetect-lab/releases/latest\" target=\"_blank\" rel=\"noopener\">latest release</a>.",
+    i1a: "Download the zip from the <a href=\"https://huggingface.co/leeyunjai/easydetect/tree/main/release\" target=\"_blank\" rel=\"noopener\">Hugging Face</a> (or the <a href=\"https://github.com/themakerrobot/easydetect-lab/releases/latest\" target=\"_blank\" rel=\"noopener\">latest release</a>).",
     i1b: "Unzip it all to a short path such as C:\\easydetect-lab\\ (not inside the zip).",
     i1c: "Double-click <code>start-lab-offline.bat</code>: the lab opens in the browser.",
     i1d: "Close the black window to stop it. Datasets and models stay in its data folder.",
@@ -197,7 +197,7 @@ const T = {
     gpuNote: "GPU는 있으면 좋아요. 인텔 GPU용 zip은 Core Ultra·Arc 그래픽에서 학습하고, NVIDIA는 CUDA용 PyTorch를 한 번 깔면 알아서 써요.",
     instTitle: "설치",
     i1t: "인터넷 없는 교실 (Windows)",
-    i1a: "<a href=\"https://github.com/themakerrobot/easydetect-lab/releases/latest\" target=\"_blank\" rel=\"noopener\">최신 릴리스</a>에서 zip을 받아요.",
+    i1a: "<a href=\"https://huggingface.co/leeyunjai/easydetect/tree/main/release\" target=\"_blank\" rel=\"noopener\">Hugging Face</a>(또는 <a href=\"https://github.com/themakerrobot/easydetect-lab/releases/latest\" target=\"_blank\" rel=\"noopener\">최신 릴리스</a>)에서 zip을 받아요.",
     i1b: "C:\\easydetect-lab\\ 처럼 짧은 경로에 전부 압축을 풀어요(zip 안에서 바로 실행하면 안 돼요).",
     i1c: "<code>start-lab-offline.bat</code>을 더블클릭하면 브라우저에 lab이 열려요.",
     i1d: "검은 창을 닫으면 꺼져요. 데이터셋과 모델은 data 폴더에 남아요.",
@@ -227,6 +227,11 @@ function applyLang() {
 }
 $("lang").addEventListener("click", () => { lang = lang === "ko" ? "en" : "ko"; try { localStorage.setItem("lab.lang", lang); } catch {} applyLang(); });
 applyLang();
+// the newest offline bundle on Hugging Face, straight to the file
+fetch("https://huggingface.co/leeyunjai/easydetect/resolve/main/release/latest.json")
+  .then((r) => r.ok ? r.json() : null)
+  .then((j) => { const a = document.getElementById("cta-get"); if (j && j.url && a) { a.href = j.url; a.title = j.file.split("/").pop(); } })
+  .catch(() => {});
 </script>
 </body>
 </html>

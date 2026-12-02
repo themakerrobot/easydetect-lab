@@ -12,7 +12,7 @@ pictures train in 10–15 minutes.
 
 | where | how |
 | --- | --- |
-| Windows, offline | take the zip from [releases](https://github.com/themakerrobot/easydetect-lab/releases), unzip, double-click `start-lab-offline.bat` |
+| Windows, offline | take the zip from [Hugging Face](https://huggingface.co/leeyunjai/easydetect/tree/main/release) (or [GitHub releases](https://github.com/themakerrobot/easydetect-lab/releases)), unzip, double-click `start-lab-offline.bat` |
 | Windows, online | get this repository, double-click `start-lab.bat` (Python 3.10–3.13, *Add python.exe to PATH*) |
 | macOS · Linux | the commands below |
 

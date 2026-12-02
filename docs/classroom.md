@@ -16,7 +16,7 @@
 
 ## 오프라인 zip 쓰는 법
 
-1. [Releases](https://github.com/themakerrobot/easydetect-lab/releases)에서
+1. [Hugging Face](https://huggingface.co/leeyunjai/easydetect/tree/main/release)(또는 [GitHub 릴리스](https://github.com/themakerrobot/easydetect-lab/releases))에서
    `easydetect-lab-offline-win64.zip`을 받아요. 한 번 받아서 USB 메모리로
    학생 PC에 복사해도 돼요. 인텔 GPU가 있는 노트북(Core Ultra, Arc 그래픽)이면
    `easydetect-lab-offline-win64-intel-gpu.zip`을 받으세요. 학습이 GPU에서 돌아

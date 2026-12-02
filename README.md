@@ -12,7 +12,7 @@
 
 | 환경 | 방법 |
 | --- | --- |
-| 인터넷 없는 Windows | [릴리스](https://github.com/themakerrobot/easydetect-lab/releases)에서 zip을 받아 풀고 `start-lab-offline.bat` 더블클릭 |
+| 인터넷 없는 Windows | [Hugging Face](https://huggingface.co/leeyunjai/easydetect/tree/main/release)(또는 [GitHub 릴리스](https://github.com/themakerrobot/easydetect-lab/releases))에서 zip을 받아 풀고 `start-lab-offline.bat` 더블클릭 |
 | 인터넷 되는 Windows | 이 저장소를 받아 `start-lab.bat` 더블클릭 (Python 3.10~3.13, *Add python.exe to PATH*) |
 | macOS · Linux | 아래 명령 |
 
