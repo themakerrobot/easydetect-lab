@@ -298,3 +298,66 @@ def model_card(facts: dict) -> str:
         "",
     ]
     return "\n".join(line for line in out if line is not None)
+
+
+def classifier_card(facts: dict) -> str:
+    """The card of a classifier: what it tells apart, how well (top-1 on the
+    pictures held out), its files and how to run it. ``facts`` as
+    :func:`model_card`'s, with ``top1`` / ``top5`` and ``per_class_ap`` (name
+    -> share named right) from the evaluation when there was one."""
+    names = list(facts.get("names") or [])
+    files = facts.get("files") or []
+    folder = facts["folder"].strip("/")
+    onnx = next((f for f in files if f.endswith(".onnx") and "int8" not in f), None)
+    xml = next((f for f in files if f.endswith(".xml")), None)
+    model_file = onnx or xml or "best.onnx"
+    at = f"{folder}/{model_file}" if folder else model_file
+    epochs = facts.get("epochs_run") or facts.get("epochs")
+    best = f" (best at epoch {facts['best_epoch']})" if facts.get("best_epoch") else ""
+    rows = [
+        ("Task", f"image classification — {len(names)} class{'es' if len(names) != 1 else ''}"),
+        ("Architecture", f"ed-{facts.get('variant') or 's'}'s HGNetv2 backbone with a "
+                         "pooled linear head"),
+        ("Started from", "the backbone of the COCO-trained ed detector (Apache-2.0)"),
+        ("Input size", f"{facts.get('imgsz', 224)} × {facts.get('imgsz', 224)}"),
+        ("Epochs", f"{epochs}{best}"),
+        ("Validation top-1", f"**{_score(facts.get('map50_95'))}**"),
+    ]
+    if facts.get("top5") is not None:
+        rows.append(("Validation top-5", _score(facts["top5"])))
+    if facts.get("seconds"):
+        rows.append(("Training time", _duration(facts["seconds"])
+                     + (f" on {facts['device']}" if facts.get("device") else "")))
+    rows.append(("Trained", f"{facts.get('date', '')} with easydetect "
+                            f"{facts.get('version', '')}".strip()))
+    per = facts.get("per_class_ap") or {}
+    counts = facts.get("boxes") or {}
+    out = [
+        "---", "license: apache-2.0", "library_name: easydetect",
+        "pipeline_tag: image-classification", "tags:", "  - image-classification",
+        *(["  - onnx"] if onnx else []), *(["  - openvino"] if xml else []), "---", "",
+        f"# {facts['title']} — classifier", "",
+        "Tells " + ", ".join(f"**{n}**" for n in names) + " apart." if names else "",
+        "Trained with [easydetect](https://github.com/themakerrobot/easydetect); runs on "
+        "ONNX Runtime or OpenVINO with no PyTorch needed.", "",
+        "| | |", "| --- | --- |", *[f"| {k} | {v} |" for k, v in rows], "",
+        "## Classes", "", "| id | name | pictures |" + (" named right (val) |" if per else ""),
+        "| --- | --- | --- |" + (" --- |" if per else ""),
+        *[f"| {i} | {n} | {counts.get(n, '—')} |" + (f" {_score(per.get(n))} |" if per else "")
+          for i, n in enumerate(names)],
+        "", "## Use it", "", "```python",
+        "# pip install easydetect", "from easydetect import Classifier", "",
+        f'model = Classifier("{at}")', 'result = model("photo.jpg")[0]',
+        "print(result.name, result.top1conf)", "```",
+    ]
+    curve = facts.get("curve") or []
+    if curve:
+        step = max(1, len(curve) // 10)
+        shown = curve[::step] + ([curve[-1]] if curve[::step][-1] is not curve[-1] else [])
+        out += ["", "## Training curve", "", "| epoch | loss | top-1 |", "| --- | --- | --- |",
+                *[f"| {r['epoch']} | {r['loss']:.3f} | {_score(r.get('map50_95'))} |"
+                  for r in shown]]
+    out += ["", "## License", "",
+            "The model code and the starting weights are Apache-2.0, and so are these weights.",
+            "The training pictures keep their own license.", ""]
+    return "\n".join(line for line in out if line is not None)

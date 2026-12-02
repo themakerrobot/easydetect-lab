@@ -54,6 +54,13 @@ python run.py                  # http://127.0.0.1:8080
 Besides boxes: **outlines** (MobileSAM draws them, <kbd>S</kbd>) and **keypoints**
 (name the points once, then click them in order).
 
+**Classification**: a model that says what one picture shows (cat or dog, a smile or a frown).
+- A zip with a folder a class (`cat/`, `dog/`) becomes a classification dataset as it is.
+- On the labelling page, pick pictures and press a class's number, or pick a class and
+  **hold the webcam button**: it keeps taking pictures of that class.
+- A box dataset can switch to **classification** too; each picture keeps its largest box's class.
+- Training is 224 px and takes minutes; the score is top-1 (the share named right).
+
 ## Good to know
 
 - No login. Opened to other PCs (`--host 0.0.0.0`), anyone on that network can use it.

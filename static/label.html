@@ -25,6 +25,7 @@
         <button class="db" data-task="detect" title="물체마다 상자 하나">상자</button>
         <button class="db" data-task="segment" title="물체마다 윤곽 (세그멘테이션)">윤곽</button>
         <button class="db" data-task="pose" title="상자와 그 안의 점들 (포즈)">키포인트</button>
+        <button class="db" data-task="classify" title="사진마다 클래스 하나 (분류)">분류</button>
       </div>
       <div class="hint" id="task-hint"></div>
       <div class="sec2" id="kpt-panel" hidden>
@@ -284,6 +285,13 @@ async function chooseTask(next) {
   if (next === "pose") return openKeypointEditor();
   try {
     await save();
+    if (next === "classify") {             // a page of its own: a class a picture
+      const plan = await post(`/api/datasets/${DATASET}/task`, { task: next, dry_run: true });
+      if (plan.files && !confirm(T`사진마다 가장 큰 상자의 클래스 하나만 남기고 상자는 지워요 (라벨 파일 ${plan.files}개).\n되돌릴 수 없어요. 필요하면 먼저 데이터셋을 복제해 두세요.`)) return;
+      await post(`/api/datasets/${DATASET}/task`, { task: next });
+      location.reload();
+      return;
+    }
     if (task() === "pose") {
       const plan = await post(`/api/datasets/${DATASET}/task`, { task: next, dry_run: true });
       if (plan.files && !confirm(T`키포인트를 모두 지우고 상자만 남겨요 (라벨 파일 ${plan.files}개).\n되돌릴 수 없어요. 필요하면 먼저 데이터셋을 복제해 두세요.`)) return;

@@ -106,7 +106,7 @@
       <div id="train-form">
         <div class="field"><label class="pb-label" for="job-dataset" data-en="Dataset">데이터셋</label><select class="inp" id="job-dataset"></select>
           <div class="hint" id="job-task" hidden></div></div>
-        <div class="field"><div class="pb-label">목표</div>
+        <div class="field" data-detect-only><div class="pb-label">목표</div>
           <div class="row seg full" id="presets">
             <button class="db" data-preset="classroom">수업용 (CPU)</button>
             <button class="db" data-preset="fast">빠르게</button>
@@ -136,25 +136,25 @@
           <div><label class="pb-label" for="job-epochs">에폭</label><input class="inp" id="job-epochs" type="number" value="50" min="1" max="10000" step="1" required></div>
           <div><label class="pb-label" for="job-batch">배치</label><input class="inp" id="job-batch" type="number" value="4" min="1" max="1024" step="1" required></div>
         </div>
-        <div class="field"><label class="pb-label" for="job-freeze">백본 고정</label>
+        <div class="field" data-detect-only><label class="pb-label" for="job-freeze">백본 고정</label>
           <select class="inp" id="job-freeze" style="width:100%"><option value="auto">자동 — COCO에 있는 물체면 고정, 없으면 백본까지 맞춰요</option><option value="backbone">예 — 빠르고 적은 데이터에 알맞아요</option><option value="">아니오 — 백본까지 내 데이터에 맞춰요</option></select></div>
         <div class="field"><label class="pb-label" for="job-patience">안 나아지면 멈추기</label>
           <div class="row" style="align-items:center">
             <input class="inp" id="job-patience" type="number" value="15" min="0" step="1" style="flex:none;width:80px">
-            <span class="hint" style="margin-top:0">에폭 동안 mAP가 그대로면 멈춰요</span>
+            <span class="hint" style="margin-top:0">에폭 동안 점수가 그대로면 멈춰요</span>
           </div>
           <div class="hint">가장 좋았던 가중치가 남아요. 0이면 끝까지 해요.</div></div>
-        <div class="field">
+        <div class="field" data-detect-only>
           <label class="check"><input type="checkbox" id="job-augment" checked> <b class="pb-label" style="margin:0">확대·축소·자르기 증강</b></label>
           <div class="hint">크기와 위치가 다른 사진을 만들어 배워요. 에폭이 많을 때 도움이 되고, 짧은 학습에서는 느려져요.</div></div>
         <details id="adv">
           <summary>고급 설정</summary>
           <div class="grid2">
             <div><label class="pb-label" for="job-imgsz">입력 크기</label><input class="inp" id="job-imgsz" type="number" value="640" step="32" min="32" max="2048" required></div>
-            <div><label class="pb-label" for="job-val">검증 비율</label><input class="inp" id="job-val" type="number" value="0.2" step="any" min="0.05" max="0.5"></div>
-            <div><label class="pb-label" for="job-queries">쿼리 수</label><input class="inp" id="job-queries" type="number" step="1" min="10" max="300" placeholder="자동 (300)"></div>
-            <div><label class="pb-label" for="job-denoising">디노이징 쿼리</label><input class="inp" id="job-denoising" type="number" step="1" min="0" max="100" placeholder="자동 (100)"></div>
-            <div class="wide hint" style="margin-top:0">줄이면 한 스텝이 가벼워져요. 100 · 30이면 CPU에서 약 2배 빨라요. 한 사진에 물체가 몇 개뿐일 때 알맞고, 모델은 이 쿼리 수로 돌아요(내보낸 파일도).</div>
+            <div data-detect-only><label class="pb-label" for="job-val">검증 비율</label><input class="inp" id="job-val" type="number" value="0.2" step="any" min="0.05" max="0.5"></div>
+            <div data-detect-only><label class="pb-label" for="job-queries">쿼리 수</label><input class="inp" id="job-queries" type="number" step="1" min="10" max="300" placeholder="자동 (300)"></div>
+            <div data-detect-only><label class="pb-label" for="job-denoising">디노이징 쿼리</label><input class="inp" id="job-denoising" type="number" step="1" min="0" max="100" placeholder="자동 (100)"></div>
+            <div class="wide hint" style="margin-top:0" data-detect-only>줄이면 한 스텝이 가벼워져요. 100 · 30이면 CPU에서 약 2배 빨라요. 한 사진에 물체가 몇 개뿐일 때 알맞고, 모델은 이 쿼리 수로 돌아요(내보낸 파일도).</div>
             <div class="wide"><label class="pb-label" for="job-device">장치</label>
               <select class="inp" id="job-device"><option value="">자동</option><option value="cpu">CPU</option><option value="0">GPU 0</option><option value="xpu">인텔 GPU</option></select></div>
           </div>
@@ -329,12 +329,12 @@
 
       <div class="sec2" id="chart-box">
         <div class="st" id="chart-title">학습 곡선 <span class="grow"></span>
-          <span class="legend"><span><i style="background:var(--ink3)"></i>loss (왼쪽)</span><span><i style="background:var(--acc)"></i>mAP50-95 (오른쪽)</span></span></div>
+          <span class="legend"><span><i style="background:var(--ink3)"></i>loss (왼쪽)</span><span><i style="background:var(--acc)"></i><span id="chart-metric">mAP50-95</span> (오른쪽)</span></span></div>
         <div class="chart-wrap"><canvas id="chart" role="img" aria-label="학습 곡선"></canvas>
           <div class="chart-tip" id="chart-tip" hidden></div></div>
         <details id="epochs-box">
           <summary id="epochs-title">에폭별 기록</summary>
-          <table class="mk-table" id="epochs-table" style="margin-top:6px"><thead><tr><th>#</th><th>loss</th><th>mAP50-95</th><th>초</th></tr></thead>
+          <table class="mk-table" id="epochs-table" style="margin-top:6px"><thead><tr><th>#</th><th>loss</th><th id="epochs-metric">mAP50-95</th><th>초</th></tr></thead>
             <tbody id="epochs"></tbody></table>
         </details>
       </div>
@@ -359,7 +359,7 @@
       <div class="sec2" id="report" hidden>
         <div class="st">평가 결과</div>
         <div id="report-summary"></div>
-        <label class="check hint" style="margin-top:12px"><input type="checkbox" id="report-missed"> 놓친 이미지만 보기</label>
+        <label class="check hint" style="margin-top:12px"><input type="checkbox" id="report-missed"> <span id="report-missed-label">놓친 이미지만 보기</span></label>
         <div class="gallery" id="gallery"></div>
       </div>
 
@@ -566,14 +566,17 @@ let trainTasks = {};
 const TRAIN_TASK = {
   segment: "상자를 학습한 뒤 윤곽으로 MobileSAM의 마스크 디코더도 맞춰요 (기본 20에폭). 학습 전보다 나빠지지 않아요.",
   pose: "상자를 학습한 뒤 상자 안 키포인트 모델도 같은 에폭만큼 학습해요. 그만큼 시간이 더 걸려요.",
+  classify: "분류: 사진마다 클래스 하나를 배워요. ed 모델의 백본에서 시작하고, 클래스마다 사진의 20%로 점수(top-1)를 매겨요.",
 };
 // the start model is the same detector for every task: the dataset's labels
 // add the outline or keypoint stage, so the list says what comes with it
 const MODEL_HINT = {
   segment: "상자는 고른 ed 모델이, 윤곽은 MobileSAM 마스크 디코더가 배워요. 둘 다 미리 학습된 가중치에서 시작해요.",
   pose: "상자는 고른 ed 모델이, 키포인트는 그 모델의 백본에서 시작한 키포인트 모델이 배워요.",
+  classify: "s 기본 · m · l 더 정확 (분류에는 n·x가 없어요). 분류 모델 .pt를 고르면 그 모델에서 이어 배워요.",
 };
-const MODEL_ADDS = { segment: "윤곽", pose: "키포인트" };
+const MODEL_ADDS = { segment: "윤곽", pose: "키포인트", classify: "분류" };
+let lastTrainTask = null;
 function showTrainTask() {
   const task = trainTasks[$("job-dataset").value];
   const text = TRAIN_TASK[task];
@@ -586,6 +589,18 @@ function showTrainTask() {
   }
   $("model-hint").textContent = T(MODEL_HINT[task] || (hasGpu ? "n 가장 가벼움 · s 기본 · m · l · x 가장 정확"
     : "n 가장 가벼움 · s 기본 · m 가장 정확 · l·x는 GPU가 있을 때"));
+  // a classifier: its own size and schedule, and none of the detector's settings
+  const classify = task === "classify";
+  document.querySelectorAll("[data-view=\"train\"] [data-detect-only]").forEach((el) => { el.hidden = classify; });
+  for (const o of $("job-model").options) if (/^ed-[nx]$/.test(o.value)) o.disabled = classify;
+  if (classify) {
+    if (/^ed-[nx]$/.test($("job-model").value)) $("job-model").value = "ed-s";
+    setField("job-imgsz", 224); setField("job-epochs", 30); setField("job-batch", gpu ? 64 : 16);
+    setField("job-patience", 10); presetHint();
+  } else if (lastTrainTask === "classify") {
+    document.querySelector("#presets button.on")?.click();     // the detector's numbers again
+  }
+  lastTrainTask = task;
 }
 $("job-dataset").addEventListener("change", showTrainTask);
 // 수업용: the epochs follow the dataset (its size, and whether the backbone
@@ -671,7 +686,7 @@ async function refresh() {
   const runs = jobs.filter((j) => j.kind === "train" && j.status === "done" && j.run_dir);
   if (changed("pickers", runs.map((j) => [j.id, j.dataset, j.best_map]), registry, i18n.lang, hasGpu)) {
     const trained = runs.map((j) => `<option value="${esc(j.run_dir)}/weights/best.pt">#${j.id} ${esc(j.dataset || "")}`
-        + `${j.best_map != null ? ` · mAP ${fmt(j.best_map)}` : ""}</option>`).join("");
+        + `${j.best_map != null ? ` · ${j.task === "classify" ? T("분류") + " top-1" : "mAP"} ${fmt(j.best_map)}` : ""}</option>`).join("");
     const mine = trained ? `<optgroup label="내 학습 결과">${trained}</optgroup>` : "";
     const namedOf = (list) => list.length ? `<optgroup label="등록된 모델">`
       + list.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("") + `</optgroup>` : "";
@@ -747,7 +762,7 @@ function renderDatasets(datasets) {
     return `
     <div class="card">
       <div class="top"><span class="nm">${esc(d.name)}</span><span class="dim small">#${d.id}</span>
-        ${d.task === "segment" ? `<span class="chip">${T("윤곽")}</span>` : d.task === "pose" ? `<span class="chip">${T("키포인트")}</span>` : ""}<span class="grow"></span>
+        ${d.task === "segment" ? `<span class="chip">${T("윤곽")}</span>` : d.task === "pose" ? `<span class="chip">${T("키포인트")}</span>` : d.task === "classify" ? `<span class="chip">${T("분류")}</span>` : ""}<span class="grow"></span>
         <details class="menu" data-id="${d.id}"><summary class="db sm" title="더 보기" aria-label="더 보기">⋯</summary>
           <div class="menu-list">
             <button data-stats="${d.id}">통계 보기</button>
@@ -763,7 +778,7 @@ function renderDatasets(datasets) {
       ${d.classes.length ? `<div class="chips">${d.classes.slice(0, 12).map((c) =>
           `<span class="chip">${esc(c)}</span>`).join("")}${d.classes.length > 12 ? `<span class="chip">+${d.classes.length - 12}</span>` : ""}</div>` : ""}
       <div class="actions">
-        <a class="db sm" href="label/${d.id}">상자 그리기</a>
+        <a class="db sm" href="label/${d.id}">${d.task === "classify" ? T("클래스 붙이기") : T("상자 그리기")}</a>
         <button class="db sm" data-train="${d.id}" ${d.labelled ? "" : "disabled title='상자를 그려야 학습할 수 있어요'"}>이 데이터로 학습</button>
       </div>
     </div>`;
@@ -780,7 +795,7 @@ function renderDatasets(datasets) {
   on("duplicate", duplicate);
   // navigated to, not fetched: a whole dataset can be gigabytes, too much to hold in the page
   on("export", (id) => location.assign(`/api/datasets/${id}/export`));
-  on("train", (id) => { show("train"); $("job-dataset").value = String(id); });
+  on("train", (id) => { show("train"); $("job-dataset").value = String(id); showTrainTask(); });
   document.querySelectorAll("[data-pick]").forEach((el) => { el.onclick = null; el.onchange = updateMergeButton; });
   updateMergeButton();
 }
@@ -921,7 +936,7 @@ $("merge").onclick = async () => {
 async function removeDataset(datasetId) {
   // the runs trained on it leave the list with it: say which, before it happens
   const runs = allJobs.filter((j) => j.dataset_id === datasetId && j.kind === "train")
-    .map((j) => `#${j.id}${j.best_map != null ? ` (mAP ${fmt(j.best_map)})` : ""}`);
+    .map((j) => `#${j.id}${j.best_map != null ? ` (${j.task === "classify" ? "top-1" : "mAP"} ${fmt(j.best_map)})` : ""}`);
   const also = runs.length ? "\n\n" + T`이 데이터셋으로 학습한 ${runs.length}개도 목록에서 사라져요: ${runs.join(", ")}. `
     + T("가중치 파일은 runs 폴더에 남아요.") : "";
   if (!confirm(T`데이터셋 #${datasetId}과 그 작업 기록을 지울까요?` + also)) return;
@@ -1126,7 +1141,8 @@ function renderJobs() {
     const extra = j.started && j.finished ? duration(j.finished - j.started) : "";
     const line = live || j.status === "failed" ? (j.detail || "") : [meta, extra].filter(Boolean).join(" · ");
     const score = !live && j.status !== "failed" && j.best_map != null
-      ? `<span class="score" title="mAP50-95"><small>mAP</small>${fmt(j.best_map)}</span>` : "";
+      ? (j.task === "classify" ? `<span class="score" title="top-1"><small>top-1</small>${fmt(j.best_map)}</span>`
+        : `<span class="score" title="mAP50-95"><small>mAP</small>${fmt(j.best_map)}</span>`) : "";
     return `
     <button type="button" class="cls job ${j.id === current ? "on" : ""}" data-job="${j.id}"
         ${j.id === current ? 'aria-current="true"' : ""}>
@@ -1214,7 +1230,10 @@ function jobMessage(job) {
   return { line, log };
 }
 
+/* a run's score: mAP50-95 for a detector, top-1 for a classifier */
+const metricOf = (job) => (job && job.task === "classify" ? "top-1" : "mAP50-95");
 function render(job) {
+  $("chart-metric").textContent = $("epochs-metric").textContent = metricOf(job);
   const sig = JSON.stringify([job, i18n.lang, running]);
   if (sig === drawnJob) return;                     // nothing new since the last event
   drawnJob = sig;
@@ -1359,14 +1378,14 @@ async function loadPredictions(job) {
   try { r = await api(`/api/jobs/${job.id}/predictions?limit=60`); } catch { panel.hidden = true; return; }
   const chips = Object.entries(r.per_class).map(([n, c]) => `<span class="chip">${esc(n)}<b>${c}</b></span>`).join("");
   $("pred-summary").innerHTML = finished
-    ? `<div class="kv"><div>이미지<b>${r.total}</b></div><div>상자<b>${r.boxes}</b></div></div>
+    ? `<div class="kv"><div>이미지<b>${r.total}</b></div>${job.task === "classify" || r.files.some((f) => f.class != null) ? "" : `<div>상자<b>${r.boxes}</b></div>`}</div>
        <span class="grow"></span><div class="chips">${chips}</div>`
     : `<span class="dim">${T`지금까지 그린 결과 ${r.total}장`}</span>`;
   $("pred-gallery").innerHTML = r.files.map((f) => `
     <div class="shot">
       <img src="/api/jobs/${job.id}/output/${encodeURIComponent(f.file)}" loading="lazy" onclick="window.open(this.src)" alt="">
       <div class="cap"><span>${esc(f.file.replace(/^\d+_/, ""))}</span>
-        <span class="${f.boxes === 0 ? "miss" : ""}">${f.boxes == null ? "" : T`상자 ${f.boxes}`}</span></div>
+        <span class="${f.boxes === 0 ? "miss" : ""}">${f.class != null ? `${esc(f.class)} ${fmt(f.confidence, 2)}` : f.boxes == null ? "" : T`상자 ${f.boxes}`}</span></div>
     </div>`).join("");
   $("pred-more").textContent = r.total > r.files.length
     ? T`처음 ${r.files.length}장만 보여요. 전부는 다운로드 → 결과 이미지 zip` : "";
@@ -1377,6 +1396,8 @@ async function loadReport(job) {
   const panel = $("report");
   if (!job.artifacts.includes("report")) { panel.hidden = true; return; }
   const r = await api(`/api/jobs/${job.id}/report`);
+  if (r.task === "classify") return showClassReport(job, r, panel);
+  $("report-missed-label").textContent = T("놓친 이미지만 보기");
   // the weakest class first: that is the one to label more of
   const classes = r.per_class.slice().sort((a, b) => (a.ap50_95 ?? 0) - (b.ap50_95 ?? 0));
   const rows = classes.map((c) => ({ name: c.name, value: fmt(c.ap50_95), share: c.ap50_95 || 0,
@@ -1397,6 +1418,27 @@ async function loadReport(job) {
   panel.hidden = false;
 }
 $("report-missed").onchange = () => { if (currentJob) loadReport(currentJob); };
+
+/* a classifier's report: how often each class is named right, and each picture with its answer */
+function showClassReport(job, r, panel) {
+  const classes = r.per_class.slice().sort((a, b) => (a.ap50_95 ?? 0) - (b.ap50_95 ?? 0));
+  const rows = classes.map((c) => ({ name: c.name, value: fmt(c.ap50_95), share: c.ap50_95 || 0,
+    low: (c.ap50_95 ?? 0) < 0.7, sub: T`검증 사진 ${c.boxes}` }));
+  $("report-summary").innerHTML =
+    `<div class="kv"><div>top-1<b>${fmt(r.top1)}</b></div><div>top-5<b>${fmt(r.top5)}</b></div></div>
+     <div style="margin-top:12px">${barRows(rows, [T("클래스 (낮은 것부터)"), T("맞힌 비율")])}</div>
+     <div class="hint">${T("초록 테두리는 맞힌 사진, 빨간 테두리는 틀린 사진이에요. 틀린 것부터 보여요.")}</div>`;
+  $("report-missed-label").textContent = T("틀린 사진만 보기");
+  const wrongOnly = $("report-missed").checked;
+  const images = r.images.filter((im) => !wrongOnly || !im.right);
+  $("gallery").innerHTML = images.map((im) => `
+    <div class="shot">
+      <img src="/api/jobs/${job.id}/eval/${im.file}" loading="lazy" onclick="window.open(this.src)" alt="${esc(T`정답 ${im.truth}`)}">
+      <div class="cap"><span>${esc(T`정답 ${im.truth}`)}</span>
+        <span class="${im.right ? "" : "miss"}">${esc(im.found)} ${fmt(im.confidence, 2)}</span></div>
+    </div>`).join("") || `<div class="empty">${T("틀린 사진이 없어요")}</div>`;
+  panel.hidden = false;
+}
 
 function duration(seconds) {
   const s = Math.max(Math.round(seconds), 0);
@@ -1485,7 +1527,7 @@ $("chart").addEventListener("pointermove", (e) => {
   const row = chartState.rows.reduce((b, row) =>
     Math.abs(chartState.x(row.epoch) - px) < Math.abs(chartState.x(b.epoch) - px) ? row : b);
   const tip = $("chart-tip");
-  tip.innerHTML = `<b>${T`에폭 ${row.epoch}`}</b> · loss ${fmt(row.loss)} · mAP50-95 ${fmt(row.map50_95)}`;
+  tip.innerHTML = `<b>${T`에폭 ${row.epoch}`}</b> · loss ${fmt(row.loss)} · ${metricOf(currentJob)} ${fmt(row.map50_95)}`;
   tip.hidden = false;
   const left = Math.min(Math.max(chartState.x(row.epoch) - tip.offsetWidth / 2, 0), box.width - tip.offsetWidth);
   tip.style.left = `${left}px`; tip.style.top = "0px";
@@ -1522,6 +1564,32 @@ for r in model.predict("clip.mp4", stream=True):
     print(len(r.boxes), "objects")`;
 }
 
+/* a classifier's: one class a picture, its .onnx carrying its names and size */
+function classifierSnippets(job, path, ir, onnx) {
+  return {
+    python: `from easydetect import Classifier
+
+# ${T("장치: AUTO · CPU · GPU · NPU")}
+model = Classifier(r"${path}")
+r = model("photo.jpg")[0]
+print(r.name, f"{r.top1conf:.2f}")          # ${T("가장 그럴듯한 클래스")}
+
+for item in r.summary(3):                   # ${T("상위 3개")}
+    print(item["name"], item["confidence"])`,
+    cli: `easydetect predict task=classify model="${path}" source=photo.jpg
+easydetect predict task=classify model="${path}" source=photos/`,
+    elsewhere: `# 1) ${T("다운로드 → ONNX zip을 받아 풀어요 (클래스 이름이 파일 안에 있어요)")}
+# 2) ${T("그 PC에는 추론용만 설치해요 — PyTorch 없이 돼요")}
+pip install easydetect
+
+# 3) ${T("파이썬에서")}
+from easydetect import Classifier
+
+model = Classifier(r"job${job.id}-onnx/${onnx || "best.onnx"}")
+print(model("photo.jpg")[0].name)`,
+  };
+}
+
 let codeTab = "python";
 function renderCode(job) {
   const files = job.files || {};
@@ -1530,7 +1598,7 @@ function renderCode(job) {
   if (!path) return;
   const ir = files.ir ? short(files.ir) : "best.xml";
   const onnx = (job.artifacts || []).includes("onnx") ? ir.replace(/\.xml$/, ".onnx") : null;
-  const snippets = {
+  const snippets = job.task === "classify" ? classifierSnippets(job, path, ir, onnx) : {
     python: pythonSnippet(path),
     cli: `# ${T("이미지 · 폴더 · 영상 — 결과는 runs/detect/predict/")}
 easydetect predict model="${path}" source=photo.jpg conf=0.5

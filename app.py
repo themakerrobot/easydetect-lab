@@ -45,19 +45,25 @@ from db import Database
 from labeling import (
     IMG_SUFFIXES,
     TASKS,
+    class_folders,
+    class_of_folder,
+    classifier_run,
     dataset_task,
     flip_pairs,
+    is_classifier,
     keypoint_names,
     kpt_shape_of,
     label_path,
     labels_beside,
     list_images,
     predict_boxes,
+    read_class,
     read_labels,
     simplify_outline,
+    write_class,
     write_labels,
 )
-from modelcard import model_card, slug
+from modelcard import classifier_card, model_card, slug
 from worker import Worker
 
 ROOT = Path(__file__).resolve().parent
@@ -191,8 +197,10 @@ def index() -> str:
 
 @app.get("/label/{dataset_id}", response_class=HTMLResponse)
 def label_page(dataset_id: int) -> str:
-    _dataset(dataset_id)
-    return (ROOT / "static" / "label.html").read_text(encoding="utf-8")
+    """The labelling page: boxes, outlines and keypoints on one; a
+    classification dataset's own page, a class a picture, on the other."""
+    page = "classify.html" if _is_classify(_dataset(dataset_id)) else "label.html"
+    return (ROOT / "static" / page).read_text(encoding="utf-8")
 
 
 # ----------------------------------------------------------------- datasets
@@ -269,17 +277,26 @@ def _unwrap(target: Path) -> None:
 
 @app.post("/api/datasets/images")
 def upload_images(
-    name: str = Form(...), dataset_id: int = Form(None), files: list[UploadFile] = None
+    name: str = Form(...), dataset_id: int = Form(None), files: list[UploadFile] = None,
+    cls: int = Form(None),
 ):
-    """Take image files straight from the file picker — no zip to make first."""
+    """Take image files straight from the file picker — no zip to make first.
+    Into a classification dataset, ``cls`` gives every one of them that class
+    (the webcam's pictures of one class, say)."""
     if not files:
         raise HTTPException(400, "올린 파일이 없어요")
     target, dataset = _collection_target(name, dataset_id)
+    if cls is not None and (dataset is None or not _is_classify(dataset)):
+        raise HTTPException(400, "클래스를 붙여 올리는 건 분류 데이터셋에만 돼요")
+    cls = _class_index(dataset, cls) if dataset is not None else None
     written = 0
     for upload in files:
         if Path(upload.filename or "").suffix.lower() not in IMG_SUFFIXES:
             continue
-        _save_upload(upload, _unique(target / Path(upload.filename).name))
+        saved = _unique(target / Path(upload.filename).name)
+        _save_upload(upload, saved)
+        if cls is not None:
+            write_class(label_path(saved), cls)
         written += 1
     if not written:
         _discard(target, dataset)
@@ -383,6 +400,9 @@ def get_dataset(dataset_id: int):
     dataset["classes"] = json.loads(dataset["classes"])
     dataset["files"] = [_file_entry(p, images_root) for p in images]
     dataset.update(_labelling(dataset, images))
+    if dataset["task"] == "classify":           # each picture's class, for its page
+        for entry, image in zip(dataset["files"], images, strict=True):
+            entry["cls"] = read_class(label_path(image))
     return dataset
 
 
@@ -415,19 +435,49 @@ def dataset_image(dataset_id: int, index: int, name: str | None = None):
 
 @app.get("/api/datasets/{dataset_id}/labels/{index}")
 def get_labels(dataset_id: int, index: int, name: str | None = None):
-    return {"boxes": read_labels(_label_file(dataset_id, index, name),
-                                 _kpt_shape(_dataset(dataset_id)))}
+    dataset = _dataset(dataset_id)
+    label = _label_file(dataset_id, index, name)
+    if _is_classify(dataset):
+        return {"boxes": [], "cls": read_class(label)}
+    return {"boxes": read_labels(label, _kpt_shape(dataset))}
 
 
 @app.post("/api/datasets/{dataset_id}/labels/{index}")
 def save_labels(dataset_id: int, index: int, payload: dict, name: str | None = None):
-    """Write one image's boxes. The labelled count moves by one, not by a rescan."""
+    """Write one image's boxes (a classification dataset: its class, ``cls``,
+    None for none). The labelled count moves by one, not by a rescan."""
+    dataset = _dataset(dataset_id)
     label = _label_file(dataset_id, index, name)
     first_time = not label.exists()
-    write_labels(label, payload.get("boxes", []), _kpt_shape(_dataset(dataset_id)))
+    if _is_classify(dataset):
+        cls = _class_index(dataset, payload.get("cls"))
+        write_class(label, cls)
+        if cls is None and not first_time:
+            db.execute("UPDATE datasets SET labelled = labelled - 1 WHERE id = ?", (dataset_id,))
+        elif cls is not None and first_time:
+            db.execute("UPDATE datasets SET labelled = labelled + 1 WHERE id = ?", (dataset_id,))
+        return {"saved": True}
+    write_labels(label, payload.get("boxes", []), _kpt_shape(dataset))
     if first_time:
         db.execute("UPDATE datasets SET labelled = labelled + 1 WHERE id = ?", (dataset_id,))
     return {"saved": True}
+
+
+def _is_classify(dataset: dict) -> bool:
+    return _data_cfg(dataset).get("task") == "classify"
+
+
+def _class_index(dataset: dict, cls) -> int | None:
+    """``cls`` as one of the dataset's class numbers, or None; anything else is refused."""
+    if cls is None or cls == "":
+        return None
+    try:
+        cls = int(cls)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(400, "클래스 번호가 아니에요") from exc
+    if not 0 <= cls < len(json.loads(dataset["classes"])):
+        raise HTTPException(400, "그런 클래스가 없어요")
+    return cls
 
 
 @app.post("/api/datasets/{dataset_id}/autolabel/{index}")
@@ -437,6 +487,8 @@ def autolabel_one(dataset_id: int, index: int, payload: dict, name: str | None =
     image = _image_at(dataset, index, name)
     model_name = _resolve_model(payload.get("model") or _default_model(dataset_id))
     task = _labelling(dataset)["task"]
+    if task == "classify":
+        return _classify_one(dataset, image, model_name)
     try:
         model = _model(model_name, task)
         with _using(model):
@@ -447,6 +499,21 @@ def autolabel_one(dataset_id: int, index: int, payload: dict, name: str | None =
     except Exception as exc:  # a missing model must not kill the page
         raise HTTPException(503, str(exc)) from exc
     return {"boxes": boxes}
+
+
+def _classify_one(dataset: dict, image: Path, model_name: str) -> dict:
+    """The class a classifier gives the picture, as one of the dataset's (or None)."""
+    if not is_classifier(model_name):
+        raise HTTPException(400, "분류 데이터셋에는 분류 모델로 자동 라벨을 해요")
+    try:
+        model = _model(model_name, "classify")
+        with _using(model):
+            r = model(str(image))[0]
+    except Exception as exc:  # a missing model must not kill the page
+        raise HTTPException(503, str(exc)) from exc
+    names = json.loads(dataset["classes"])
+    return {"boxes": [], "cls": names.index(r.name) if r.name in names else None,
+            "name": r.name, "confidence": round(r.top1conf, 4)}
 
 
 @app.post("/api/datasets/{dataset_id}/outline/{index}")
@@ -508,6 +575,8 @@ def set_task(dataset_id: int, payload: dict):
     if task not in TASKS:
         raise HTTPException(400, f"라벨 종류는 {', '.join(TASKS)} 중 하나예요")
     path, cfg = _data_yaml(dataset)
+    if task == "classify" or cfg.get("task") == "classify":
+        return _switch_classify(dataset, task, path, cfg, bool(payload.get("dry_run")))
     old_shape = kpt_shape_of(cfg)
     new_shape, names, mapping = None, None, None
     if task == "pose":
@@ -575,6 +644,44 @@ def set_task(dataset_id: int, payload: dict):
     return {**result, **_labelling(dataset)}
 
 
+def _switch_classify(dataset: dict, task: str, path: Path, cfg: dict, dry_run: bool) -> dict:
+    """Into a classification dataset (each picture's class: its largest box's)
+    or out of one (the classes go; boxes are drawn afresh)."""
+    into = task == "classify"
+    if into == (cfg.get("task") == "classify"):
+        return {"files": 0, **_labelling(dataset)}
+    shape = kpt_shape_of(cfg)
+    changes = []
+    for image in _images(dataset):
+        label = label_path(image)
+        if not label.exists():
+            continue
+        if into:
+            rows = read_labels(label, shape)
+            largest = max(rows, key=lambda r: r["w"] * r["h"], default=None)
+            changes.append((label, None if largest is None else largest["cls"]))
+        else:
+            changes.append((label, None))
+    result = {"files": len(changes), "classified": sum(c is not None for _, c in changes),
+              "dropped": sum(c is None for _, c in changes)}
+    if dry_run:
+        return result
+    busy = db.one(
+        "SELECT id FROM jobs WHERE dataset_id = ? AND kind IN ('train', 'autolabel')"
+        " AND status IN ('queued', 'running', 'exporting')", (dataset["id"],))
+    if busy and changes:
+        raise HTTPException(409, f"#{busy['id']}이(가) 이 데이터셋을 쓰고 있어요."
+                                 " 끝나길 기다리거나 멈춰 주세요")
+    for label, cls in changes:
+        write_class(label, cls) if into else label.unlink(missing_ok=True)
+    for key in ("kpt_shape", "flip_idx", "kpt_names", "skeleton"):
+        cfg.pop(key, None)
+    cfg["task"] = task
+    path.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    worker.refresh_counts(dataset["id"])
+    return {**result, **_labelling(dataset)}
+
+
 @app.post("/api/datasets/{dataset_id}/autolabel")
 def autolabel_all(dataset_id: int, payload: dict):
     """Queue a pass over every unlabelled image in the dataset."""
@@ -605,6 +712,22 @@ def dataset_stats(dataset_id: int):
     unlabelled: list[str] = []
     empty: list[str] = []
     images = _images(dataset)
+    if _is_classify(dataset):            # one class a picture: "boxes" counts pictures
+        for image in images:
+            cls = read_class(label_path(image))
+            if cls is None:
+                unlabelled.append(image.relative_to(images_root).as_posix())
+            elif cls in per_class:
+                per_class[cls] += 1
+                boxes += 1
+            else:
+                unknown_class += 1
+        return {"images": len(images), "boxes": boxes, "task": "classify",
+                "per_class": [{"name": n, "boxes": per_class.get(i, 0)}
+                              for i, n in enumerate(names)],
+                "unknown_class_boxes": unknown_class, "unlabelled": unlabelled,
+                "empty_labels": [], "tiny_boxes": 0, "outlines": 0, "per_keypoint": [],
+                "boxes_without_keypoints": 0}
     for image in images:
         label = label_path(image)
         if not label.exists():
@@ -810,10 +933,16 @@ def remove_class(dataset_id: int, payload: dict):
     if payload.get("dry_run"):
         return result
 
+    classify = _is_classify(dataset)
     for path, lines in rewrites:              # each file whole, or not at all
+        if classify and not lines:            # its picture's class is gone: no class now
+            path.unlink(missing_ok=True)
+            continue
         scratch = path.with_name(path.name + ".tmp")
         scratch.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
         os.replace(scratch, path)
+    if classify:
+        worker.refresh_counts(dataset["id"])
     names = names[:index] + names[index + 1:]
     db.update_dataset(dataset["id"], classes=json.dumps(names, ensure_ascii=False))
     _rename_in_data_yaml(dataset, names)
@@ -980,8 +1109,12 @@ def create_job(payload: dict):
     if not dataset["labelled"]:
         raise HTTPException(400, "이 데이터셋에는 아직 라벨이 없어요")
     # checked before anything is written: a run that cannot start must not be queued
+    classify = _is_classify(dataset)
+    if classify and payload.get("imgsz") in (None, ""):
+        payload = {**payload, "imgsz": 224}           # a classifier's own size
     epochs, imgsz, batch = _run_shape(payload)
-    note = _ensure_split(dataset, float(payload.get("val_ratio", 0.2)))
+    # a classifier holds out a fifth of each class itself (worker.classify_layout)
+    note = None if classify else _ensure_split(dataset, float(payload.get("val_ratio", 0.2)))
     job_id = db.add_job(
         kind="train",
         detail=note,
@@ -990,13 +1123,16 @@ def create_job(payload: dict):
         epochs=epochs,
         imgsz=imgsz,
         batch=batch,
-        freeze=payload.get("freeze") or None,
+        # a classifier freezes stages by number: "auto" / "backbone" are the detector's
+        freeze=(str(payload.get("freeze")) if str(payload.get("freeze") or "").isdigit() else None)
+        if classify else payload.get("freeze") or None,
         patience=_patience(payload.get("patience")),
         augment=None if payload.get("augment") is None else int(bool(payload["augment"])),
         device=payload.get("device") or None,
         int8=1 if payload.get("int8") else None,
         **_optimizer_settings(payload),
         **_decoder_settings(payload),
+        **({"task": "classify"} if classify else {}),
     )
     return {"id": job_id}
 
@@ -1214,6 +1350,7 @@ def resume_job(job_id: int, payload: dict = None):
         augment=job["augment"],
         device=job["device"],
         int8=job["int8"],
+        task=job.get("task"),
         **{key: job[key] for key in (*OPTIMIZER_SETTINGS, "amp", *DECODER_SETTINGS)},
         detail=f"#{root} 이어서 +{max(add, 1)}에폭",
     )
@@ -1232,6 +1369,7 @@ def evaluate_job(job_id: int, payload: dict = None):
         dataset_id=job["dataset_id"],
         model=job["model"],
         conf=float((payload or {}).get("conf", 0.5)),
+        task=job.get("task"),
     )
     return {"id": new_id}
 
@@ -1263,9 +1401,15 @@ def job_predictions(job_id: int, limit: int = 60):
         records = json.loads(results.read_text(encoding="utf-8"))
         per_class: dict[str, int] = {}
         for record in records:
+            if "classes" in record:          # a classifier: each picture's first answer
+                top = record["classes"][0]
+                per_class[top["name"]] = per_class.get(top["name"], 0) + 1
+                continue
             for box in record["boxes"]:
                 per_class[box["name"]] = per_class.get(box["name"], 0) + 1
-        files = [{"file": r["file"], "boxes": len(r["boxes"])} for r in records]
+        files = [{"file": r["file"], "boxes": len(r["boxes"])} if "boxes" in r
+                 else {"file": r["file"], "boxes": None, "class": r["classes"][0]["name"],
+                       "confidence": r["classes"][0]["confidence"]} for r in records]
     else:  # still running: whatever has been drawn so far
         per_class = {}
         drawn = sorted((run_dir / "images").glob("*.jpg"))
@@ -1429,7 +1573,7 @@ def download(job_id: int, kind: str, repo: str | None = None, folder: str | None
         # one export folder holds both: the IR (.xml + .bin) and the .onnx it was
         # converted from; each zip takes its own model files and the class names
         # (the IR zip best_int8.xml + .bin too, when the run asked for one)
-        model_files = (".xml", ".bin") if kind == "openvino" else (".onnx",)
+        model_files = (".xml", ".bin", ".imgsz") if kind == "openvino" else (".onnx",)
         files = [p for p in sorted((run_dir / "openvino").glob("*"))
                  if p.suffix in model_files or p.name == "labels.txt"
                  or p.name.endswith(".names.json") or p.name in SIBLING_MODELS]
@@ -1480,6 +1624,14 @@ def _one_onnx(job: dict, run_dir: Path):
 
     if job["kind"] != "train" or not (run_dir / "weights" / "best.pt").exists():
         raise HTTPException(404, "가중치가 없어요")
+    if _run_task(run_dir) == "classify":     # a classifier's .onnx carries its names already
+        onnx = run_dir / "openvino" / ("best-int8.onnx" if job.get("int8")
+                                       and (run_dir / "openvino" / "best-int8.onnx").exists()
+                                       else "best.onnx")
+        if not onnx.exists():
+            raise HTTPException(404, "내보낸 ONNX가 없어요")
+        return FileResponse(onnx, filename=f"job{job['id']}-classifier{onnx.stem[4:]}.onnx",
+                            media_type="application/octet-stream")
     try:
         dataset = db.one("SELECT path FROM datasets WHERE id = ?", (job["dataset_id"],))
         data_yaml = Path(dataset["path"]) / "data.yaml" if dataset else None
@@ -1599,13 +1751,26 @@ def _run_record(run_dir: Path) -> dict:
 
 
 def _card(job: dict, repo: str | None, folder: str | None, files: list[str]) -> str:
-    return model_card(_card_facts(job, repo or _hub_repo(), folder or _hub_folder(job), files))
+    facts = _card_facts(job, repo or _hub_repo(), folder or _hub_folder(job), files)
+    if _run_task(Path(job["run_dir"])) == "classify":
+        report = Path(job["run_dir"]) / "eval" / "report.json"
+        report = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
+        ckpt_names = facts["names"]
+        try:
+            from easydetect.utils.checkpoint import load_checkpoint
+
+            table = load_checkpoint(Path(job["run_dir"]) / "weights" / "best.pt")["names"]
+            ckpt_names = [table[k] for k in sorted(table, key=int)]
+        except Exception:  # noqa: BLE001 — a card with less in it beats no card
+            pass
+        return classifier_card({**facts, "names": ckpt_names, "top5": report.get("top5")})
+    return model_card(facts)
 
 
 def _hub_files(job: dict, pt: bool) -> list[Path]:
     run_dir = Path(job["run_dir"])
     wanted = [p for p in sorted((run_dir / "openvino").glob("*"))
-              if p.suffix in (".xml", ".bin", ".onnx") or p.name == "labels.txt"
+              if p.suffix in (".xml", ".bin", ".onnx", ".imgsz") or p.name == "labels.txt"
               or p.name.endswith(".names.json")]
     if pt and (run_dir / "weights" / "best.pt").exists():
         wanted.append(run_dir / "weights" / "best.pt")
@@ -2035,9 +2200,13 @@ def _model_key(name: str, task: str) -> tuple:
 
 
 def _model(name: str, task: str = "detect"):
-    """Compiled models are expensive: keep the last few used, per file and task."""
-    from easydetect import Detector
+    """Compiled models are expensive: keep the last few used, per file and task.
+    A classifier (a ``-cls`` hub model, or a file trained as one) loads as
+    easydetect's Classifier whatever ``task`` says."""
+    from easydetect import Classifier, Detector
 
+    if is_classifier(name):
+        task = "classify"
     key = _model_key(name, task)
     with _models_lock:              # requests run in threads now; load each model once
         model = _models.get(key)
@@ -2046,7 +2215,8 @@ def _model(name: str, task: str = "detect"):
             return model
         for stale in [k for k in _models if k[:2] == key[:2]]:
             del _models[stale]      # the same file, before it changed
-        model = _models[key] = Detector(name, verbose=False, task=task)
+        model = _models[key] = (Classifier(name, verbose=False) if task == "classify"
+                                else Detector(name, verbose=False, task=task))
         while len(_models) > MODEL_CACHE_SIZE:
             _models.popitem(last=False)
     return model
@@ -2065,7 +2235,7 @@ def _using(model):
 def _task(segment: str | None, task: str | None = None) -> str:
     """The form's "outline objects" / "keypoints" boxes: masks or keypoints
     with every box, or boxes alone."""
-    if str(task or "").lower() in ("pose", "segment"):
+    if str(task or "").lower() in ("pose", "segment", "classify"):
         return str(task).lower()
     return "segment" if str(segment or "").lower() in ("1", "true", "on", "yes") else "detect"
 
@@ -2115,8 +2285,11 @@ def _latest_run(dataset_id: int) -> Path | None:
 
 
 def _run_task(run_dir: Path) -> str:
-    """What a trained run can do beyond boxes: keypoints or outlines it learned."""
+    """What a trained run can do beyond boxes: keypoints or outlines it learned,
+    or classes, when it is a classifier."""
     weights = Path(run_dir) / "weights"
+    if classifier_run(weights):
+        return "classify"
     if (weights / "pose.onnx").exists():
         return "pose"
     if (weights / "mask_decoder.onnx").exists():
@@ -2146,7 +2319,17 @@ def _register(name: str, root: Path, names: list[str] | None = None) -> dict:
                 seen.add(int(float(line.split()[0])))
 
     existing = next(iter(root.rglob("data.yaml")), None)
-    if names:
+    # no labels and no data.yaml, but a folder a class (cat/, dog/): a
+    # classification dataset, each picture's class its folder's
+    folders = (class_folders(images, images_root)
+               if not labelled and existing is None and not names else None)
+    if folders:
+        index = {n: i for i, n in enumerate(folders)}
+        for image in images:
+            write_class(label_path(image), index[class_of_folder(image, images_root)])
+        labelled, class_names = len(images), folders
+        _write_data_yaml(root, images_root, class_names, task="classify")
+    elif names:
         class_names = list(names)
         _write_data_yaml(root, images_root, class_names)
     elif existing:
@@ -2183,6 +2366,9 @@ def _highest_class_in_use(dataset: dict) -> int | None:
     """The largest class index any label file refers to, or None when unlabelled."""
     highest = None
     shape = _kpt_shape(dataset)
+    if _is_classify(dataset):
+        used = [c for c in (read_class(label_path(i)) for i in _images(dataset)) if c is not None]
+        return max(used) if used else None
     for image in _images(dataset):
         for row in read_labels(label_path(image), shape):
             if highest is None or row["cls"] > highest:
@@ -2323,7 +2509,8 @@ def _rename_in_data_yaml(dataset: dict, names: list[str]) -> None:
     path.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
 
-def _write_data_yaml(root: Path, images_root: Path, names: list[str]) -> Path:
+def _write_data_yaml(root: Path, images_root: Path, names: list[str],
+                     task: str | None = None) -> Path:
     path = root / "data.yaml"
     split = images_root.relative_to(root).as_posix() if images_root != root else "."
     path.write_text(
@@ -2333,6 +2520,7 @@ def _write_data_yaml(root: Path, images_root: Path, names: list[str]) -> Path:
                 "train": str(split),
                 "val": str(split),
                 "names": dict(enumerate(names)),
+                **({"task": task} if task else {}),
             },
             sort_keys=False,
             allow_unicode=True,

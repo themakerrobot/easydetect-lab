@@ -10,6 +10,8 @@ Ultralytics' formats, all normalised 0-1:
 - keypoints:    ``cls cx cy w h`` then ``x y v`` for each of the dataset's
   ``kpt_shape[0]`` keypoints (a keypoint dataset; ``v`` 0 unlabelled, 1
   hidden, 2 visible)
+- a class:      ``cls`` alone, the picture's one class (a classification
+  dataset, ``task: classify`` in its data.yaml)
 
 In the page and the API one object is a dict: ``cls cx cy w h``, plus
 ``points`` (``[[x, y], ...]``) for an outline or ``kpts`` (``[[x, y, v],
@@ -19,6 +21,7 @@ writes the first draft and a person only corrects it.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from easydetect.data.labels import label_path as _shared_label_path
@@ -123,7 +126,7 @@ def _clamp(value: float) -> float:
     return max(0.0, min(1.0, float(value)))
 
 
-TASKS = ("detect", "segment", "pose")
+TASKS = ("detect", "segment", "pose", "classify")
 
 
 def kpt_shape_of(cfg: dict | None) -> list[int] | None:
@@ -145,6 +148,82 @@ def keypoint_names(cfg: dict | None) -> list[str] | None:
     if not names or len(names) != shape[0]:
         names = [f"kp{i}" for i in range(shape[0])]
     return [str(n) for n in names]
+
+
+def read_class(path: Path) -> int | None:
+    """A classification label: the picture's class, or None when it has none."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    for line in text.splitlines():
+        values = line.split()
+        if values:
+            try:
+                return int(float(values[0]))
+            except ValueError:
+                return None
+    return None
+
+
+def write_class(path: Path, cls: int | None) -> None:
+    """Give a picture its class (``None``: none, the file goes)."""
+    path = Path(path)
+    if cls is None:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{int(cls)}\n", encoding="utf-8")
+
+
+def class_folders(images: list[Path], root: Path) -> list[str] | None:
+    """The class names of a folder of class folders (``cat/1.jpg``, or
+    ``train/cat/1.jpg`` and ``val/cat/2.jpg``): the folder each picture is in,
+    when there are two or more and every picture sits in one. None otherwise."""
+    splits = {"train", "val", "valid", "test", "images"}
+    names = set()
+    for image in images:
+        parts = Path(image).relative_to(root).parts[:-1]
+        parts = [p for p in parts if p.lower() not in splits]
+        if len(parts) != 1:
+            return None
+        names.add(parts[0])
+    return sorted(names) if len(names) >= 2 else None
+
+
+def class_of_folder(image: Path, root: Path) -> str:
+    splits = {"train", "val", "valid", "test", "images"}
+    return [p for p in Path(image).relative_to(root).parts[:-1] if p.lower() not in splits][0]
+
+
+def is_classifier(name: str) -> bool:
+    """Whether a model is a classifier: a ``-cls`` hub model, a classifier
+    ``.onnx`` (its metadata says so), an IR with its ``.imgsz`` beside it, or
+    a ``.pt`` in a run a classifier wrote."""
+    text = str(name)
+    if text.startswith("hub:"):
+        return text.split("/")[-1].removesuffix("-int8").removesuffix(".xml").endswith("-cls")
+    path = Path(text)
+    if not path.is_file():
+        return False
+    if path.suffix == ".onnx":
+        from easydetect.predictor import onnx_metadata
+
+        try:
+            return onnx_metadata(path).get("easydetect.task") == "classify"
+        except OSError:
+            return False
+    if path.suffix == ".xml":
+        return path.with_suffix(".imgsz").exists()
+    return classifier_run(path.parent)
+
+
+def classifier_run(weights: Path) -> bool:
+    try:
+        return json.loads((Path(weights) / "run.json").read_text(
+            encoding="utf-8")).get("task") == "classify"
+    except (OSError, ValueError):
+        return False
 
 
 def has_outlines(label_files, look: int = 200) -> bool:
@@ -170,7 +249,7 @@ def dataset_task(cfg: dict | None, label_files=()) -> str:
     cfg = cfg or {}
     if kpt_shape_of(cfg) is not None:
         return "pose"
-    if cfg.get("task") in ("detect", "segment"):
+    if cfg.get("task") in ("detect", "segment", "classify"):
         return cfg["task"]
     return "segment" if has_outlines(label_files) else "detect"
 

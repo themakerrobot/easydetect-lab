@@ -24,11 +24,14 @@ from easydetect.utils.imageio import cv2_path, imread, imwrite  # any path, Hang
 
 from labeling import (
     dataset_task,
+    is_classifier,
     keypoint_names,
     kpt_shape_of,
     label_path,
     list_images,
     predict_boxes,
+    read_class,
+    write_class,
     write_labels,
 )
 
@@ -234,6 +237,56 @@ def _decoder_kwargs(job) -> dict:
     return {key: int(job[key]) for key in ("queries", "denoising") if job.get(key) is not None}
 
 
+#: the share of each class held out to score a classifier on
+CLASSIFY_VAL = 0.2
+
+
+def classify_layout(dataset: dict, out: Path) -> Path:
+    """``out/train/<class>/`` and ``out/val/<class>/``: links to a classification
+    dataset's pictures (copies where links cannot be made), a fifth of each
+    class held out by a hash of its file name, the same pictures every run."""
+    import zlib
+
+    names = json.loads(dataset["classes"])
+    by_class: dict[int, list[Path]] = {}
+    for image in list_images(Path(dataset["images_dir"])):
+        cls = read_class(label_path(image))
+        if cls is not None and 0 <= cls < len(names):
+            by_class.setdefault(cls, []).append(image)
+    if len(by_class) < 2:
+        raise ValueError("클래스 두 개 이상에 사진이 있어야 분류를 배울 수 있어요")
+    shutil.rmtree(out, ignore_errors=True)
+    for cls, images in by_class.items():
+        ranked = sorted(images, key=lambda p: zlib.crc32(p.name.encode()))
+        held = round(len(ranked) * CLASSIFY_VAL) if len(ranked) >= 5 else 0
+        folder = _class_folder(names[cls])
+        for k, image in enumerate(ranked):
+            split = "val" if k < held else "train"
+            target = out / split / folder / f"{k:05d}{image.suffix.lower()}"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.symlink(image.resolve(), target)
+            except OSError:                 # Windows without the right: a copy
+                shutil.copy2(image, target)
+    return out
+
+
+def _class_folder(name: str) -> str:
+    """A class name as a folder name: the same name, without path separators."""
+    import re
+
+    return re.sub(r'[\\/:*?"<>|]+', "_", str(name)).strip() or "_"
+
+
+def load_best_top1(best: Path) -> float | None:
+    from easydetect.utils.checkpoint import load_checkpoint
+
+    try:
+        return float(load_checkpoint(best).get("top1"))
+    except Exception:  # noqa: BLE001  (no number rather than no job)
+        return None
+
+
 class Worker(threading.Thread):
     def __init__(self, db, runs_dir: Path, poll: float = 1.0) -> None:
         super().__init__(daemon=True)
@@ -412,6 +465,8 @@ class Worker(threading.Thread):
                           else "남은 시간 계산 중"))
 
         task = _labelled_task(dataset)
+        if task == "classify":
+            return self._train_classifier(job, dataset, run_name, on_epoch_end, on_progress)
         model = Detector(job["model"], verbose=False)
         # The trainer picks its own run directory and skips one that already
         # exists, so the log cannot be written there until it comes back.
@@ -465,6 +520,48 @@ class Worker(threading.Thread):
             finished=time.time(),
         )
 
+    def _train_classifier(self, job: dict, dataset: dict, run_name: str, on_epoch_end,
+                          on_progress) -> None:
+        """A classification dataset: easydetect's Classifier on a folder a class
+        (links to the pictures, made afresh in the run), the curve in top-1."""
+        from easydetect import Classifier
+
+        job_id = job["id"]
+        run_dir = self.runs_dir / run_name
+        data = classify_layout(dataset, run_dir / "data")
+        model = Classifier(job["model"], device=job["device"] or "AUTO", verbose=True)
+        freeze = int(job["freeze"]) if str(job["freeze"] or "").isdigit() else 0
+
+        def epoch_row(row: dict) -> None:
+            on_epoch_end({"epoch": row["epoch"], "loss": row["loss"],
+                          "map50_95": row["top1"], "seconds": row["seconds"]})
+
+        log = run_dir / "train.log"
+        with open(log, "a", encoding="utf-8", buffering=1) as stream, \
+                contextlib.redirect_stdout(stream):
+            best = model.train(
+                data=str(data), epochs=job["epochs"], imgsz=job["imgsz"], batch=job["batch"],
+                device=_torch_device(job["device"]), project=str(run_dir), name="weights",
+                workers=_loader_workers(), freeze=freeze,
+                **({} if job["patience"] is None else {"patience": job["patience"]}),
+                **({} if job.get("lr") is None else {"lr": job["lr"]}),
+                **({} if job.get("seed") is None else {"seed": job["seed"]}),
+                resume=bool(job["resume_of"]) and (run_dir / "weights" / "last.pt").exists(),
+                on_epoch_end=epoch_row, on_progress=on_progress)
+        shutil.copy2(run_dir / "weights" / "results.csv", run_dir / "results.csv")
+        self.db.update_job(job_id, status="exporting", progress=1.0, detail="exporting…")
+        note = None
+        out = run_dir / "openvino"
+        try:
+            model.export(format="onnx", out_dir=out)
+            model.export(format="openvino", out_dir=out)
+            if job.get("int8"):
+                model.export(int8=True, data=str(data), out_dir=out)
+        except Exception as exc:  # a model that trained is still worth keeping
+            note = f"export failed: {exc}"
+        self.db.update_job(job_id, status="done", detail=note, run_dir=str(run_dir),
+                           best_map=load_best_top1(best), finished=time.time())
+
     def _autolabel(self, job: dict) -> None:
         """Pre-label every unlabelled image in a dataset, so a person only corrects."""
         from easydetect import Detector
@@ -488,6 +585,8 @@ class Worker(threading.Thread):
 
         cfg = _data_cfg(dataset)
         task = _labelled_task(dataset)
+        if task == "classify":
+            return self._autolabel_classes(job, dataset, images, names)
         shape = kpt_shape_of(cfg)
         kpt_names = keypoint_names(cfg) if task == "pose" else None
         model = Detector(job["model"], verbose=False, task=task)
@@ -512,6 +611,34 @@ class Worker(threading.Thread):
             progress=1.0,
             finished=time.time(),
         )
+        self.refresh_counts(dataset["id"])
+
+    def _autolabel_classes(self, job: dict, dataset: dict, images: list[Path],
+                           names: list[str]) -> None:
+        """A classification dataset's unlabelled pictures given the class a
+        classifier names, when it is sure enough (``conf``) and the class is
+        one of the dataset's."""
+        from easydetect import Classifier
+
+        job_id = job["id"]
+        if not is_classifier(job["model"]):
+            raise ValueError("분류 데이터셋에는 분류 모델로 자동 라벨을 해요")
+        model = Classifier(job["model"], verbose=False)
+        index = {n: i for i, n in enumerate(names)}
+        conf, written = job["conf"] or 0.5, 0
+        for i, image in enumerate(images, start=1):
+            if job_id in self.cancelled:
+                raise Cancelled()
+            if not label_path(image).exists():
+                r = model(str(image))[0]
+                if r.top1conf >= conf and r.name in index:
+                    write_class(label_path(image), index[r.name])
+                    written += 1
+            self.db.update_job(job_id, progress=i / len(images))
+        self.db.update_job(
+            job_id, status="done", progress=1.0, finished=time.time(),
+            detail=f"{written} of {len(images)} pictures got a class — check them; "
+                   "the rest stay unlabelled")
         self.refresh_counts(dataset["id"])
 
     def _evaluate(self, job: dict) -> None:
@@ -541,6 +668,8 @@ class Worker(threading.Thread):
         weights = Path(parent["run_dir"]) / "weights" / "best.pt"
 
         self.db.update_job(job_id, status="running", started=time.time(), detail=None, progress=0)
+        if _labelled_task(dataset) == "classify":
+            return self._evaluate_classifier(job, parent, dataset, weights)
         model = Detector(str(weights), verbose=False)
         conf = job["conf"] or 0.5
 
@@ -620,6 +749,66 @@ class Worker(threading.Thread):
             finished=time.time(),
         )
 
+    def _evaluate_classifier(self, job: dict, parent: dict, dataset: dict,
+                             weights: Path) -> None:
+        """A classifier on its held-out fifth: top-1 and top-5, how often each
+        class is named right, and each picture with its truth and the answer."""
+        import cv2
+        from easydetect import Classifier
+        from easydetect.classify import scan_folder
+
+        job_id = job["id"]
+        run_dir = Path(parent["run_dir"])
+        data = run_dir / "data"
+        if not (data / "val").is_dir():
+            data = classify_layout(dataset, data)
+        model = Classifier(weights, verbose=False)
+        names, splits = scan_folder(data)
+        items = splits["val"] or splits["train"]
+        mine = {v: k for k, v in model.names.items()}
+        out = run_dir / "eval"
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True)
+        cards, right1, right5 = [], 0, 0
+        per_class = {i: [0, 0] for i in range(len(names))}       # right, pictures
+        for i, (path, c) in enumerate(items):
+            if job_id in self.cancelled:
+                raise Cancelled()
+            r = model(str(path))[0]
+            truth = mine.get(names[c])
+            right = r.top1 == truth
+            right1 += right
+            right5 += truth in r.top5
+            per_class[c][0] += right
+            per_class[c][1] += 1
+            img = r.plot()
+            scale = max(img.shape[:2]) / 640
+            colour = (60, 200, 60) if right else (60, 60, 230)
+            cv2.rectangle(img, (0, 0), (img.shape[1] - 1, img.shape[0] - 1), colour,
+                          max(2, int(6 * scale)))
+            name = f"{i:04d}_{Path(path).stem}.jpg"
+            imwrite(str(out / name), img)
+            cards.append({"file": name, "truth": names[c], "found": r.name,
+                          "right": bool(right), "confidence": round(r.top1conf, 4)})
+            self.db.update_job(job_id, progress=(i + 1) / max(len(items), 1))
+        n = max(len(items), 1)
+        top1, top5 = right1 / n, right5 / n
+        report = {
+            "task": "classify", "top1": top1, "top5": top5,
+            "map50": top5, "map50_95": top1, "conf": None,
+            "per_class": [{"name": names[k], "ap50_95": (v[0] / v[1]) if v[1] else None,
+                           "boxes": v[1]} for k, v in per_class.items()],
+            # the wrong ones first: they are what a person looks at
+            "images": sorted(cards, key=lambda c: c["right"]),
+        }
+        (out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2),
+                                        encoding="utf-8")
+        wrong = sum(not c["right"] for c in cards)
+        self.db.update_job(job_id, status="done", run_dir=parent["run_dir"], best_map=top1,
+                           progress=1.0, finished=time.time(),
+                           detail=f"top-1 {top1:.3f} · top-5 {top5:.3f} · "
+                                  f"{len(cards)}장 중 {wrong}장 틀림")
+
     def _score(self, model, data_yaml: str, parent: dict, conf: float, count: int):
         """``validate_torch``'s metrics, and each val picture's raw boxes and scores.
 
@@ -678,7 +867,13 @@ class Worker(threading.Thread):
         self.db.update_job(job_id, status="running", started=time.time(), progress=0,
                            run_dir=str(out), detail="모델 불러오는 중…")
 
-        model = Detector(job["model"], verbose=False, task=job.get("task") or "detect")
+        classify = job.get("task") == "classify" or is_classifier(job["model"])
+        if classify:
+            from easydetect import Classifier
+
+            model = Classifier(job["model"], verbose=False)
+        else:
+            model = Detector(job["model"], verbose=False, task=job.get("task") or "detect")
         conf = job["conf"] or 0.5
         loader = SourceLoader(job["source"], vid_stride=1)
         total = max(len(loader), 1)
@@ -689,13 +884,17 @@ class Worker(threading.Thread):
             for i, frame in enumerate(loader, start=1):
                 if job_id in self.cancelled:
                     raise Cancelled()
-                result = model.predict(frame.img, conf=conf, verbose=False,
-                                       **_box_filters(job))[0]
+                if classify:                       # one class a picture
+                    result = model.predict(frame.img)[0]
+                    per_class[result.name] = per_class.get(result.name, 0) + 1
+                else:
+                    result = model.predict(frame.img, conf=conf, verbose=False,
+                                           **_box_filters(job))[0]
+                    found += len(result.boxes)
+                    for c in result.boxes.cls:
+                        name_ = result.name_of(c)
+                        per_class[name_] = per_class.get(name_, 0) + 1
                 painted = result.plot()
-                found += len(result.boxes)
-                for c in result.boxes.cls:
-                    name_ = result.name_of(c)
-                    per_class[name_] = per_class.get(name_, 0) + 1
                 name = f"{i:05d}_{Path(frame.path).stem}.jpg"
                 imwrite(str(out / "images" / name), painted)
                 if frame.kind != "image":
@@ -708,7 +907,9 @@ class Worker(threading.Thread):
                             (width, height),
                         )
                     video.write(painted)
-                records.append({"file": name, "source": frame.path, "boxes": result.summary()})
+                records.append({"file": name, "source": frame.path,
+                                **({"classes": result.summary(3)} if classify
+                                   else {"boxes": result.summary()})})
                 now = time.time()
                 if first_done is None:
                     first_done = (now, i)
@@ -719,7 +920,8 @@ class Worker(threading.Thread):
                         else ("이미지", i, total)
                     self.db.update_job(
                         job_id, progress=min(at / max(of, 1), 0.99),
-                        detail=f"{unit} {at}/{of} · 상자 {found}개 · "
+                        detail=f"{unit} {at}/{of} · "
+                               + ("" if classify else f"상자 {found}개 · ")
                                + _time_left(now - first_done[0], i - first_done[1], of - at),
                     )
         finally:
@@ -736,7 +938,8 @@ class Worker(threading.Thread):
             status="done",
             run_dir=str(out),
             progress=1.0,
-            detail=f"{len(records)}장 · 상자 {found}개" + (f" ({by_class})" if ranked else ""),
+            detail=(f"{len(records)}장" + (f" · {by_class}" if ranked else "")) if classify
+            else f"{len(records)}장 · 상자 {found}개" + (f" ({by_class})" if ranked else ""),
             finished=time.time(),
         )
 
