@@ -20,6 +20,10 @@ on:
         description: "Attach the zip to this existing release (a tag, v0.7.7); empty: do not"
         type: string
         default: ""
+      notes_only:
+        description: "Only put the download links in that release's notes (no bundles)"
+        type: boolean
+        default: false
   release:
     types: [published]
 
@@ -35,6 +39,7 @@ env:
 
 jobs:
   bundle:
+    if: ${{ !inputs.notes_only }}
     runs-on: windows-latest
     timeout-minutes: 120
     strategy:
@@ -206,3 +211,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.release }}
         run: gh release upload "$env:TAG" $env:ZIP --clobber --repo "${{ github.repository }}"
+
+  notes:
+    # the Hugging Face copies of the bundles (leeyunjai/easydetect, release/),
+    # put there by easydetect's lab-release workflow, at the top of the notes
+    if: github.event_name == 'release' || inputs.release != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download links in the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.release }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$REPO" --json body --jq .body > body.md
+          if grep -q "huggingface.co/leeyunjai/easydetect/resolve/main/release/" body.md; then
+            echo "links already there"; exit 0
+          fi
+          v="${TAG#v}"
+          base="https://huggingface.co/leeyunjai/easydetect/resolve/main/release"
+          {
+            echo "**내려받기 (Hugging Face)**"
+            echo "- [CPU용: easydetect-lab-${v}-offline-win64.zip](${base}/easydetect-lab-${v}-offline-win64.zip?download=true)"
+            echo "- [인텔 GPU용: easydetect-lab-${v}-offline-win64-intel-gpu.zip](${base}/easydetect-lab-${v}-offline-win64-intel-gpu.zip?download=true)"
+            echo "- sha256: [release 폴더](https://huggingface.co/leeyunjai/easydetect/tree/main/release) · 같은 파일이 아래 Assets에도 있어요"
+            echo
+            echo "**바뀐 점**"
+            cat body.md
+          } > notes.md
+          gh release edit "$TAG" --repo "$REPO" --notes-file notes.md
