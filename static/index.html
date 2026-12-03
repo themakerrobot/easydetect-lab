@@ -209,6 +209,7 @@
           <button class="db" data-run="path">폴더</button>
           <button class="db" data-run="video">영상</button>
           <button class="db" data-run="webcam">웹캠</button>
+          <button class="db" data-run="draw">그리기</button>
         </div></div>
       <div class="field" data-runpanel="dataset"><select class="inp" id="run-dataset" aria-labelledby="run-target-label"></select></div>
       <div class="field" data-runpanel="path" hidden><input class="inp" id="run-path" placeholder="/data/새-촬영분" aria-labelledby="run-target-label"></div>
@@ -220,8 +221,20 @@
         <div class="row">
           <button class="db go" id="cam-start">카메라 시작</button>
           <button class="db" id="cam-stop" disabled>정지</button>
+          <button class="db" id="cam-switch" hidden>카메라 바꾸기</button>
         </div>
         <div class="hint">카메라 화면과 찾은 결과는 가운데 칸에 나와요.</div>
+      </div>
+      <div class="field" data-runpanel="draw" hidden>
+        <div class="row">
+          <button class="db go" id="pad-open">그리기 판 열기</button>
+          <button class="db" id="pad-clear" disabled>지우기</button>
+        </div>
+        <select class="inp" id="pad-ink" style="margin-top:8px" aria-label="ink">
+          <option value="dark">흰 바탕에 검은 선</option>
+          <option value="light">검은 바탕에 흰 선 (MNIST처럼)</option>
+        </select>
+        <div class="hint">학습한 그림과 같은 바탕을 골라요. 모델은 그림을 자기 입력 크기로 줄여서 봐요.</div>
       </div>
       <div class="msg" id="run-msg" role="status" aria-live="polite"></div>
       <button class="db go block" id="run-start">추론 실행</button>
@@ -290,6 +303,12 @@
       <div class="chips" id="md-classes"></div>
       <div class="sec2"><div class="st">코드에서 쓰기</div>
         <div class="code"><button class="db copy">복사</button><pre id="md-code"></pre></div></div>
+    </div>
+
+    <!-- the drawing pad, large -->
+    <div id="pad-panel" hidden>
+      <div class="msg" id="pad-msg" role="status" aria-live="polite"></div>
+      <canvas id="pad" class="pad"></canvas>
     </div>
 
     <!-- the webcam, large -->
@@ -1160,7 +1179,7 @@ function renderJobs() {
 // statistics, a model's code, or the webcam
 function pane(mode) {
   for (const [id, m] of [["guide", "guide"], ["detail", "job"], ["ds-detail", "dataset"],
-                         ["model-detail", "model"], ["cam-panel", "cam"]]) $(id).hidden = mode !== m;
+                         ["model-detail", "model"], ["cam-panel", "cam"], ["pad-panel", "pad"]]) $(id).hidden = mode !== m;
   $("detail-close").hidden = mode === "guide";
   if (mode !== "cam" && camStream) stopCam();
   if (mode !== "job") $("chart-tip").hidden = true;
@@ -1810,7 +1829,7 @@ document.querySelectorAll("#run-tabs button").forEach((b) => {
     runTab = b.dataset.run;
     press("#run-tabs button", (x) => x.dataset.run === runTab);
     document.querySelectorAll("[data-runpanel]").forEach((p) => p.hidden = p.dataset.runpanel !== runTab);
-    $("run-start").hidden = runTab === "webcam";
+    $("run-start").hidden = runTab === "webcam" || runTab === "draw";
     say("run-msg", "");                             // what the last tab said is not about this one
   };
 });
@@ -1878,11 +1897,12 @@ $("cam-start").onclick = async () => {
     }
     return;
   }
-  try { camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 640 } }); }
+  try { camStream = await openCamera(); }
   catch (e) { return say("cam-msg", T`카메라가 안 열려요: ${e.message}`, "err"); }
   const video = $("cam");
   video.srcObject = camStream; video.hidden = false; await video.play();
   $("cam-start").disabled = true; $("cam-stop").disabled = false;
+  navigator.mediaDevices.enumerateDevices().then((ds) => { $("cam-switch").hidden = ds.filter((d) => d.kind === "videoinput").length < 2; }).catch(() => {});
 
   const canvas = document.createElement("canvas");
   let busy = false;
@@ -1911,12 +1931,106 @@ $("cam-start").onclick = async () => {
   }, 400);
 };
 
+// a camera by its id (a laptop's cameras name no side); one just closed may be
+// busy for a moment on a phone: once more after half a second
+let camId = null;
+async function openCamera() {
+  const video = camId ? { deviceId: { exact: camId }, width: 640 } : { width: 640 };
+  try { return await navigator.mediaDevices.getUserMedia({ video }); }
+  catch (e) {
+    if (e && (e.name === "NotReadableError" || e.name === "AbortError")) {
+      await new Promise((r) => setTimeout(r, 500));
+      return navigator.mediaDevices.getUserMedia({ video });
+    }
+    if (camId) { camId = null; return navigator.mediaDevices.getUserMedia({ video: { width: 640 } }); }
+    throw e;
+  }
+}
+$("cam-switch").onclick = async () => {
+  if (!camStream) return;
+  const now = camStream.getVideoTracks()[0];
+  const id = now && now.getSettings ? now.getSettings().deviceId : null;
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput" && d.deviceId);
+  if (cams.length < 2) return;
+  camId = cams[(cams.findIndex((d) => d.deviceId === id) + 1) % cams.length].deviceId;
+  camStream.getTracks().forEach((tr) => tr.stop());
+  try { camStream = await openCamera(); }
+  catch (e) { camStream = null; return say("cam-msg", T`카메라가 안 열려요: ${e.message}`, "err"); }
+  const video = $("cam"); video.srcObject = camStream; await video.play();   // the loop reads the new one
+};
+
 function stopCam() {
   clearInterval(camTimer); camTimer = null;
   if (camStream) camStream.getTracks().forEach((t) => t.stop());
   camStream = null;
   $("cam").hidden = true; $("cam-out").hidden = true;
-  $("cam-start").disabled = false; $("cam-stop").disabled = true; say("cam-msg", "");
+  $("cam-start").disabled = false; $("cam-stop").disabled = true; $("cam-switch").hidden = true; say("cam-msg", "");
+}
+
+// ---------------------------------------------------------------- drawing
+// a pad drawn at 640 px so it looks sharp; the model reads it at its own input
+// size, scaled down smoothly; what it says shows on the drawing once the hand is lifted
+let pad = null;
+function padInk() { return $("pad-ink").value === "light"; }
+function padClear() {
+  const g = pad.ink.getContext("2d"); g.fillStyle = pad.light ? "#000" : "#fff"; g.fillRect(0, 0, pad.n, pad.n);
+}
+function padShow(img) {
+  const c = $("pad"); if (c.width !== pad.n || c.height !== pad.n) { c.width = pad.n; c.height = pad.n; }
+  c.getContext("2d").drawImage(img || pad.ink, 0, 0, pad.n, pad.n);
+}
+function padStart(n = 640) {
+  const light = padInk();
+  pad = { ink: Object.assign(document.createElement("canvas"), { width: n, height: n }), n, light,
+          line: Math.max(2, Math.round(n * (light ? 0.075 : 0.042))), last: null, busy: false, again: false, at: 0 };
+  padClear(); padShow(); say("pad-msg", "마우스나 손가락으로 그려 보세요. 그리는 동안 맞혀요");
+  $("pad-clear").disabled = false;
+}
+$("pad-open").onclick = () => {
+  leaveJob(); pane("pad");
+  $("detail-title").textContent = T("그려서 해 보기"); $("detail-tag").textContent = ""; $("detail-tag").className = "state";
+  padStart(); scrollToPane();
+};
+$("pad-clear").onclick = () => { if (!pad) return; padClear(); padShow(); say("pad-msg", ""); };
+$("pad-ink").onchange = () => { if (pad) padStart(); };
+const padAt = (e) => { const r = $("pad").getBoundingClientRect(); return { x: (e.clientX - r.left) * pad.n / r.width, y: (e.clientY - r.top) * pad.n / r.height }; };
+function padStroke(a, b) {
+  const g = pad.ink.getContext("2d");
+  g.strokeStyle = pad.light ? "#fff" : "#000"; g.lineWidth = pad.line; g.lineCap = "round"; g.lineJoin = "round";
+  g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+}
+$("pad").addEventListener("pointerdown", (e) => {
+  if (!pad) return; e.preventDefault(); $("pad").setPointerCapture(e.pointerId);
+  const p = padAt(e); pad.last = p; padStroke(p, { x: p.x + 0.01, y: p.y }); padShow();
+});
+$("pad").addEventListener("pointermove", (e) => {
+  if (!pad || !pad.last) return;
+  const p = padAt(e); padStroke(pad.last, p); pad.last = p; padShow();
+  if (performance.now() - pad.at > 400) padSend();
+});
+for (const kind of ["pointerup", "pointercancel"]) $("pad").addEventListener(kind, () => { if (pad && pad.last) { pad.last = null; padSend(); } });
+async function padSend() {
+  const mine = pad; if (!mine) return;
+  if (mine.busy) { mine.again = true; return; }
+  mine.busy = true; mine.at = performance.now();
+  try {
+    const blob = await new Promise((r) => mine.ink.toBlob(r, "image/png"));
+    const form = new FormData();
+    form.append("model", $("run-model").value);
+    form.append("conf", $("run-conf").value || "0.5");
+    addBoxFilters(form);
+    form.append("image", blob, "drawing.png");
+    const res = await fetch("/api/preview", { method: "POST", body: form });
+    if (pad !== mine) return;
+    if (!res.ok) { say("pad-msg", (await res.json()).error, "err"); return; }
+    const found = JSON.parse(res.headers.get("X-Detections") || "[]");
+    say("pad-msg", found.length ? found.map((d) => `${d.name} ${d.confidence}`).join(", ") : "찾은 물체가 없어요");
+    if (!mine.last) {                               // not drawing now: the answer on the drawing
+      const img = new Image(); img.src = URL.createObjectURL(await res.blob());
+      await img.decode(); if (pad === mine && !mine.last) padShow(img); URL.revokeObjectURL(img.src);
+    }
+  } catch (e) { say("pad-msg", e.message, "err"); }
+  finally { mine.busy = false; if (mine.again && pad === mine) { mine.again = false; padSend(); } }
 }
 $("cam-stop").onclick = () => { stopCam(); closeDetail(); };
 

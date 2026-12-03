@@ -160,6 +160,7 @@ canvas#chart{width:100%;height:220px;display:block}
 .miss{color:var(--warn)}
 img#preview{max-width:100%;border-radius:8px;border:1px solid var(--line);margin-top:10px;display:block}
 #cam,#cam-out{width:100%;border-radius:8px;margin-top:10px;display:block;background:var(--ink)}
+#pad{width:min(100%,70vh);aspect-ratio:1;border-radius:8px;margin-top:10px;display:block;cursor:crosshair;touch-action:none;border:1px solid var(--line,#ccc)}
 
 /* code to copy: the paper, not a dark slab */
 .code{position:relative;margin-top:10px}
