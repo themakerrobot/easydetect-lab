@@ -175,7 +175,7 @@ def main() -> int:
     # only the COCO models whose files the bundle holds are offered
     registry = as_json(call("GET", "/api/models"))
     print(f"[smoke] offered: {registry['builtin']}, to train from: {registry.get('trainable')}")
-    assert set(registry["trainable"]) == {"ed-n", "ed-s", "ed-m"}, registry
+    assert set(registry["trainable"]) == {"ed-n", "ed-s", "ed-m", "ed-l", "ed-x"}, registry
     assert set(registry["builtin"]) == {"ed-n", "ed-s"}, registry
 
     # classes, from ed-m: the same pictures, each named by its largest box

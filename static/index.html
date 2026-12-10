@@ -130,7 +130,7 @@
         </div>
         <div class="field"><label class="pb-label" for="job-model">시작 모델</label>
           <select class="inp" id="job-model"><option>ed-n</option><option selected>ed-s</option><option>ed-m</option></select>
-          <div class="hint" id="model-hint">n 가장 가벼움 · s 기본 · m 가장 정확 · l·x는 GPU가 있을 때</div></div>
+          <div class="hint" id="model-hint">n 가장 가벼움 · s 기본 · m · l·x는 GPU가 있으면 빨라요</div></div>
         <div class="grid2">
           <div><label class="pb-label" for="job-epochs">에폭</label><input class="inp" id="job-epochs" type="number" value="50" min="1" max="10000" step="1" required></div>
           <div><label class="pb-label" for="job-batch">배치</label><input class="inp" id="job-batch" type="number" value="4" min="1" max="1024" step="1" required></div>
@@ -606,7 +606,7 @@ function showTrainTask() {
     option.textContent = MODEL_ADDS[task] ? `${base} + ${T(MODEL_ADDS[task])}` : base;
   }
   $("model-hint").textContent = T(MODEL_HINT[task] || (hasGpu ? "n 가장 가벼움 · s 기본 · m · l · x 가장 정확"
-    : "n 가장 가벼움 · s 기본 · m 가장 정확 · l·x는 GPU가 있을 때"));
+    : "n 가장 가벼움 · s 기본 · m · l·x는 GPU가 있으면 빨라요"));
   // a classifier: its own size and schedule, and none of the detector's settings
   const classify = task === "classify";
   document.querySelectorAll("[data-view=\"train\"] [data-detect-only]").forEach((el) => { el.hidden = classify; });
@@ -711,12 +711,12 @@ async function refresh() {
     const named = namedOf(registry.models);
     // training starts from a PyTorch checkpoint: an uploaded .onnx or IR only predicts
     const namedStart = namedOf(registry.models.filter((m) => /\.pt$/i.test(m.path || "")));
-    const cocoOf = (names) => `<optgroup label="COCO 사전학습 · 80 클래스">`
-      + names.map((n) => `<option value="${n}">${n}</option>`).join("") + `</optgroup>`;
-    // l and x train only on a GPU in reasonable time: without one they are not offered
-    const startable = (registry.trainable || registry.builtin).filter((n) => hasGpu || !["ed-l", "ed-x"].includes(n));
+    const cocoOf = (names, slow = []) => `<optgroup label="COCO 사전학습 · 80 클래스">`
+      + names.map((n) => `<option value="${n}">${n}${slow.includes(n) ? ` (${T("GPU 권장")})` : ""}</option>`).join("") + `</optgroup>`;
+    // every size trains; without a GPU l and x are slow, and say so
+    const startable = registry.trainable || registry.builtin;
     // training starts from COCO; using a model starts from what you trained
-    for (const [id, html] of [["job-model", cocoOf(startable) + namedStart + mine],
+    for (const [id, html] of [["job-model", cocoOf(startable, hasGpu ? [] : ["ed-l", "ed-x"]) + namedStart + mine],
                               ["run-model", mine + named + cocoOf(registry.builtin)]]) {
       const was = $(id).value;
       $(id).innerHTML = html;

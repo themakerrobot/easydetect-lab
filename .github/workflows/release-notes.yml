@@ -1,0 +1,50 @@
+name: release-notes
+
+# A release's download links, at the top of its notes: the offline bundles on
+# Hugging Face (leeyunjai/easydetect, release/), which easydetect's lab-release
+# workflow builds and uploads. The release itself carries no files.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "The release (a tag, v0.8.8)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  notes:
+    # the bundles on Hugging Face (leeyunjai/easydetect, release/), put there by
+    # easydetect's lab-release workflow, at the top of the notes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # edit the release's notes
+    steps:
+      - name: Download links in the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.release }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$REPO" --json body --jq .body > body.md
+          if grep -q "huggingface.co/leeyunjai/easydetect/resolve/main/release/" body.md; then
+            echo "links already there"; exit 0
+          fi
+          v="${TAG#v}"
+          base="https://huggingface.co/leeyunjai/easydetect/resolve/main/release"
+          {
+            echo "**내려받기 (Hugging Face)**"
+            echo "- [CPU용: easydetect-lab-${v}-offline-win64.zip](${base}/easydetect-lab-${v}-offline-win64.zip?download=true)"
+            echo "- [인텔 GPU용: easydetect-lab-${v}-offline-win64-intel-gpu.zip](${base}/easydetect-lab-${v}-offline-win64-intel-gpu.zip?download=true)"
+            echo "- sha256: [release 폴더](https://huggingface.co/leeyunjai/easydetect/tree/main/release)"
+            echo
+            echo "**바뀐 점**"
+            cat body.md
+          } > notes.md
+          gh release edit "$TAG" --repo "$REPO" --notes-file notes.md

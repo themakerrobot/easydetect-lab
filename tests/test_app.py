@@ -1526,14 +1526,15 @@ def test_a_run_without_an_onnx_has_no_onnx_download(studio):
 
 def test_offline_the_lab_offers_only_the_cached_coco_models(studio, tmp_path, monkeypatch):
     client, _ = studio
-    for name, files in {"ed-n": (".pt", ".xml"), "ed-s": (".pt", ".onnx"), "ed-m": (".pt",)}.items():
+    for name, files in {"ed-n": (".pt", ".xml"), "ed-s": (".pt", ".onnx"), "ed-m": (".pt",),
+                        "ed-x": (".pt",)}.items():
         (tmp_path / name).mkdir()
         for suffix in files:
             (tmp_path / name / f"{name}{suffix}").write_bytes(b"x")
     monkeypatch.setenv("EASYDETECT_HOME", str(tmp_path))
     monkeypatch.setenv("EASYDETECT_LAB_OFFLINE", "1")
     registry = client.get("/api/models").json()
-    assert registry["trainable"] == ["ed-n", "ed-s", "ed-m"]     # ed-l and ed-x: not inside
+    assert registry["trainable"] == ["ed-n", "ed-s", "ed-m", "ed-x"]   # ed-l: not inside
     assert registry["builtin"] == ["ed-n", "ed-s"]               # ed-m has no model to run
     monkeypatch.delenv("EASYDETECT_LAB_OFFLINE")
     assert "ed-x" in client.get("/api/models").json()["trainable"]

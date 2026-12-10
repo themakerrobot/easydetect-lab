@@ -8,27 +8,30 @@ name: offline-bundle
 # Inside: CPython 3.11 (the python.org NuGet package: a full, relocatable
 # install where pip works as usual, unlike the embeddable zip), PyTorch CPU,
 # easydetect and the lab's requirements, the lab itself, and easydetect's
-# cache filled with what labelling, training (ed-n / ed-s, outlines with
+# cache filled with what labelling, training (every size; outlines with
 # MobileSAM, keypoints), exporting and predicting need. The bundle is then
 # unzipped elsewhere and driven through the classroom path with every route
 # to the internet blocked.
+#
+# A release's bundles are built by easydetect's lab-release workflow, which
+# calls this one and puts them on Hugging Face (leeyunjai/easydetect, release/):
+# GitHub releases carry no files (one stops at 2 GiB, and the Intel GPU bundle is
+# past it); release-notes.yml links them from a release's notes.
 
 on:
-  workflow_dispatch:
+  workflow_dispatch:         # a trial build: the zips as the run's artifacts
+  workflow_call:
     inputs:
-      release:
-        description: "Attach the zip to this existing release (a tag, v0.7.7); empty: do not"
+      tag:
+        description: "The release to build (a tag, v0.8.8); the bundles go to Hugging Face"
         type: string
-        default: ""
-      notes_only:
-        description: "Only put the download links in that release's notes (no bundles)"
-        type: boolean
-        default: false
-  release:
-    types: [published]
+        required: true
+    secrets:
+      HF_TOKEN:
+        required: true
 
 permissions:
-  contents: write          # attach the zip to the release
+  contents: read
 
 concurrency:
   group: offline-bundle-${{ github.ref }}
@@ -39,7 +42,6 @@ env:
 
 jobs:
   bundle:
-    if: ${{ !inputs.notes_only }}
     runs-on: windows-latest
     timeout-minutes: 120
     strategy:
@@ -48,12 +50,18 @@ jobs:
         torch: [cpu, xpu]          # xpu: PyTorch for Intel GPUs
     env:
       NAME: ${{ matrix.torch == 'xpu' && 'easydetect-lab-offline-intel' || 'easydetect-lab-offline' }}
+      TAG: ${{ inputs.tag }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
       ZIP: ${{ matrix.torch == 'xpu' && 'easydetect-lab-offline-win64-intel-gpu.zip' || 'easydetect-lab-offline-win64.zip' }}
     defaults:
       run:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
+        with:
+          # called from easydetect: the lab at the release's tag, not the caller
+          repository: themakerrobot/easydetect-lab
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Python ${{ env.PY_VERSION }} (NuGet package)
         run: |
@@ -136,9 +144,6 @@ jobs:
           Push-Location (Split-Path $env:ROOT)
           7z a -tzip -mx=5 -bso0 -bsp0 (Join-Path $env:GITHUB_WORKSPACE $env:ZIP) $env:NAME
           Pop-Location
-          # a release takes files up to 2 GiB
-          if ((Get-Item $env:ZIP).Length -ge 2GB) {
-            Write-Error ("$env:ZIP is {0:N0} MB, over the 2 GiB a release file may be" -f ((Get-Item $env:ZIP).Length / 1MB)); exit 1 }
           function Size($p) { "{0,8:N0} MB" -f ((Get-ChildItem -Recurse -File $p | Measure-Object Length -Sum).Sum / 1MB) }
           $sp = Join-Path $env:ROOT "python\Lib\site-packages"
           $report = @(
@@ -199,45 +204,30 @@ jobs:
           & $py -X utf8 -c "import torch, openvino, onnxruntime, easydetect; print('torch', torch.__version__, torch.ones(2).sum().item(), 'from', torch.__file__)"
 
       - uses: actions/upload-artifact@v4
+        if: env.TAG == ''          # a trial build: the zip to try by hand
         with:
           name: ${{ env.ZIP }}
           path: ${{ env.ZIP }}
           compression-level: 0     # it is a zip already
           retention-days: 14
 
-      - name: Attach to the release
-        if: github.event_name == 'release' || inputs.release != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name || inputs.release }}
-        run: gh release upload "$env:TAG" $env:ZIP --clobber --repo "${{ github.repository }}"
-
-  notes:
-    # the Hugging Face copies of the bundles (leeyunjai/easydetect, release/),
-    # put there by easydetect's lab-release workflow, at the top of the notes
-    if: github.event_name == 'release' || inputs.release != ''
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download links in the release notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name || inputs.release }}
-          REPO: ${{ github.repository }}
+      - name: To Hugging Face (leeyunjai/easydetect, release/)
+        if: env.TAG != '' && env.HF_TOKEN != ''
         run: |
-          set -euo pipefail
-          gh release view "$TAG" --repo "$REPO" --json body --jq .body > body.md
-          if grep -q "huggingface.co/leeyunjai/easydetect/resolve/main/release/" body.md; then
-            echo "links already there"; exit 0
-          fi
-          v="${TAG#v}"
-          base="https://huggingface.co/leeyunjai/easydetect/resolve/main/release"
-          {
-            echo "**내려받기 (Hugging Face)**"
-            echo "- [CPU용: easydetect-lab-${v}-offline-win64.zip](${base}/easydetect-lab-${v}-offline-win64.zip?download=true)"
-            echo "- [인텔 GPU용: easydetect-lab-${v}-offline-win64-intel-gpu.zip](${base}/easydetect-lab-${v}-offline-win64-intel-gpu.zip?download=true)"
-            echo "- sha256: [release 폴더](https://huggingface.co/leeyunjai/easydetect/tree/main/release) · 같은 파일이 아래 Assets에도 있어요"
-            echo
-            echo "**바뀐 점**"
-            cat body.md
-          } > notes.md
-          gh release edit "$TAG" --repo "$REPO" --notes-file notes.md
+          $PSNativeCommandUseErrorActionPreference = $true
+          $version = $env:TAG -replace '^v', ''
+          $dest = $env:ZIP -replace '^easydetect-lab-', "easydetect-lab-$version-"
+          Move-Item $env:ZIP $dest
+          $hash = (Get-FileHash -Algorithm SHA256 $dest).Hash.ToLower()
+          [IO.File]::WriteAllText("$dest.sha256", "$hash  $dest`n")
+          python -m pip install --quiet "huggingface_hub>=0.30"
+          $env:DEST = $dest
+          @'
+          import os
+          from huggingface_hub import HfApi, CommitOperationAdd
+          dest = os.environ["DEST"]
+          ops = [CommitOperationAdd("release/" + f, f) for f in (dest, dest + ".sha256")]
+          print(HfApi(token=os.environ["HF_TOKEN"]).create_commit(
+              "leeyunjai/easydetect", ops, commit_message="easydetect lab " + dest))
+          '@ | Set-Content -Encoding utf8 (Join-Path $env:RUNNER_TEMP "to_hf.py")
+          python (Join-Path $env:RUNNER_TEMP "to_hf.py")
