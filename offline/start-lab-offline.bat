@@ -24,6 +24,8 @@ rem never the network: the weights mirror at an address nothing answers on,
 rem and Hugging Face's own libraries (if anything loads them) offline
 set "EASYDETECT_ASSETS_URL=http://127.0.0.1:9"
 set "HF_HUB_OFFLINE=1"
+rem the lab offers only the COCO models whose files are in the cache
+set "EASYDETECT_LAB_OFFLINE=1"
 set "TRANSFORMERS_OFFLINE=1"
 set "PIP_NO_INDEX=1"
 rem this folder's Python only: not a Python installed on the PC, nor its packages

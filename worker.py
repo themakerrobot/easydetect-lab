@@ -47,6 +47,15 @@ def _data_cfg(dataset: dict) -> dict:
     return cfg if isinstance(cfg, dict) else {}
 
 
+def _boxes(result) -> list:
+    """A frame's detections as dicts; none for a mask model that found nothing
+    (easydetect 0.8.7 cannot sum the masks of an empty frame)."""
+    try:
+        return result.summary()
+    except ValueError:
+        return []
+
+
 def _labelled_task(dataset: dict) -> str:
     images = list_images(Path(dataset["images_dir"]))
     return dataset_task(_data_cfg(dataset), (label_path(i) for i in images))
@@ -909,7 +918,7 @@ class Worker(threading.Thread):
                     video.write(painted)
                 records.append({"file": name, "source": frame.path,
                                 **({"classes": result.summary(3)} if classify
-                                   else {"boxes": result.summary()})})
+                                   else {"boxes": _boxes(result)})})
                 now = time.time()
                 if first_done is None:
                     first_done = (now, i)

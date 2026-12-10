@@ -958,9 +958,16 @@ def list_models():
     rows = db.query("SELECT * FROM models ORDER BY id DESC")
     for row in rows:
         row["classes"] = json.loads(row["classes"])
-    from easydetect.downloads import MODEL_NAMES
+    from easydetect.downloads import MODEL_NAMES, cache_dir
 
-    return {"models": rows, "builtin": list(MODEL_NAMES)}
+    names = list(MODEL_NAMES)
+    if os.environ.get("EASYDETECT_LAB_OFFLINE"):
+        # the offline bundle: only what its cache holds, nothing to download
+        def cached(name, *suffixes):
+            return any((cache_dir() / name / f"{name}{s}").is_file() for s in suffixes)
+        return {"models": rows, "builtin": [n for n in names if cached(n, ".xml", ".onnx")],
+                "trainable": [n for n in names if cached(n, ".pt")]}
+    return {"models": rows, "builtin": names, "trainable": names}
 
 
 @app.post("/api/models")
@@ -1954,7 +1961,10 @@ def http_error(_request, exc: HTTPException):
 
 def _detections_header(result) -> str:
     """The boxes as ASCII JSON: headers are latin-1."""
-    return json.dumps(result.summary(), ensure_ascii=True)
+    try:
+        return json.dumps(result.summary(), ensure_ascii=True)
+    except ValueError:      # easydetect 0.8.7: a mask model that found nothing
+        return "[]"
 
 
 def _decode_upload(image: UploadFile | None):

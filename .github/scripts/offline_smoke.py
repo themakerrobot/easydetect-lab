@@ -171,6 +171,35 @@ def main() -> int:
                          encoding="utf-8", timeout=300)
     print(out.stdout[-1500:], out.stderr[-1500:])
     assert out.returncode == 0 and "input 320x320, 2 classes (box, ball)" in out.stdout
+
+    # only the COCO models whose files the bundle holds are offered
+    registry = as_json(call("GET", "/api/models"))
+    print(f"[smoke] offered: {registry['builtin']}, to train from: {registry.get('trainable')}")
+    assert set(registry["trainable"]) == {"ed-n", "ed-s", "ed-m"}, registry
+    assert set(registry["builtin"]) == {"ed-n", "ed-s"}, registry
+
+    # classes, from ed-m: the same pictures, each named by its largest box
+    body, ctype = multipart({"name": "smoke-cls"},
+                            {"archive": ("smoke.zip", archive.getvalue(), "application/zip")})
+    classes = as_json(call("POST", "/api/datasets", body, ctype))["id"]
+    post_json(f"/api/datasets/{classes}/task", {"task": "classify"})
+    job = post_json("/api/jobs", {"dataset_id": classes, "model": "ed-m", "epochs": 1,
+                                  "imgsz": 224, "batch": 8, "val_ratio": 0.2})["id"]
+    t0 = time.time()
+    while True:
+        info = as_json(call("GET", f"/api/jobs/{job}"))
+        if info["status"] in ("done", "failed", "cancelled"):
+            break
+        if time.time() - t0 > 1800:
+            raise SystemExit(f"classifier #{job} did not finish in 30 minutes: {info['detail']}")
+        time.sleep(5)
+    print(f"[smoke] classifier #{job} from ed-m: {info['status']} in {time.time() - t0:.0f} s")
+    if info["status"] != "done":
+        print(info.get("log_tail") or "")
+        raise SystemExit("the classifier did not finish")
+    body, ctype = multipart({}, {"image": ("t.jpg", (SCRATCH / "test.jpg").read_bytes(),
+                                           "image/jpeg")})
+    assert call("POST", f"/api/jobs/{job}/predict", body, ctype)[:2] == b"\xff\xd8"
     print(f"[smoke] all good in {time.time() - started:.0f} s")
     return 0
 

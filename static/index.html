@@ -714,7 +714,7 @@ async function refresh() {
     const cocoOf = (names) => `<optgroup label="COCO 사전학습 · 80 클래스">`
       + names.map((n) => `<option value="${n}">${n}</option>`).join("") + `</optgroup>`;
     // l and x train only on a GPU in reasonable time: without one they are not offered
-    const startable = registry.builtin.filter((n) => hasGpu || !["ed-l", "ed-x"].includes(n));
+    const startable = (registry.trainable || registry.builtin).filter((n) => hasGpu || !["ed-l", "ed-x"].includes(n));
     // training starts from COCO; using a model starts from what you trained
     for (const [id, html] of [["job-model", cocoOf(startable) + namedStart + mine],
                               ["run-model", mine + named + cocoOf(registry.builtin)]]) {

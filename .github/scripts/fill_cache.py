@@ -11,6 +11,8 @@ for name in ("ed-n", "ed-s"):
     assert d.download_sized_checkpoint(name, 320, 100), f"{name}-320.pt not on the mirror"
     d.download_ir(name)           # predicting with the COCO model; labels.txt
     d.download_onnx(name)         # the same without OpenVINO
+# ed-m trains too (boxes or classes); its checkpoint only, no 320 fine-tune exists
+d.download_checkpoint("ed-m")
 # the ImageNet backbones training falls back to without a checkpoint
 for variant in ("n", "s"):
     assert EDNet(variant, 2).backbone.imagenet_loaded, variant
