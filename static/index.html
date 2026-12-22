@@ -28,7 +28,7 @@
 <div class="steps" id="steps">
   <div class="stp" data-step="data" data-go="data"><span class="cir">1</span>데이터 올리기</div>
   <div class="stpline"></div>
-  <div class="stp" data-step="label" data-go="data"><span class="cir">2</span>상자 그리기</div>
+  <div class="stp" data-step="label" data-go="data"><span class="cir">2</span>라벨 붙이기</div>
   <div class="stpline"></div>
   <div class="stp" data-step="train" data-go="train"><span class="cir">3</span>학습</div>
   <div class="stpline"></div>
@@ -49,7 +49,7 @@
 
     <!-- ---------- datasets ---------- -->
     <div data-view="data" data-title="데이터셋">
-      <div class="lead">사진·영상·zip을 올리고, 상자를 그린 뒤 학습에 써요.</div>
+      <div class="lead">사진·영상·zip을 올리고, 라벨을 붙인 뒤 학습에 써요.</div>
 
       <div class="row seg full" id="ds-tabs">
         <button class="db on" data-tab="images" aria-pressed="true">이미지</button>
@@ -278,22 +278,53 @@
     <div class="pb" id="detail-pane">
 
     <div id="guide">
-      <div class="lead">네 단계면 내 물건을 찾는 모델이 생겨요. 작업을 누르면 여기서 결과를 봐요.</div>
-      <div class="guide">
-        <div class="card"><span class="cir">1</span><b>데이터 올리기</b><span>사진·영상·Roboflow zip</span></div>
-        <div class="card"><span class="cir">2</span><b>상자 그리기</b><span>자동 라벨로 초안을 받아요</span></div>
-        <div class="card"><span class="cir">3</span><b>학습</b><span>COCO에서 시작해 몇 분</span></div>
-        <div class="card"><span class="cir">4</span><b>추론 · 배포</b><span>웹캠·영상 · OpenVINO IR</span></div>
+      <div class="start">
+        <figure>
+          <img src="static/assets/start/chess.jpg" width="640" height="640" alt="체스판 사진에서 찾은 말마다 상자와 이름이 붙어 있어요">
+          <svg viewBox="0 0 640 640" aria-hidden="true" data-no-i18n>
+            <rect x="394" y="412" width="54" height="133" stroke="#ff5a5a"/>
+            <rect x="200" y="198" width="50" height="128" stroke="#4da3ff"/>
+            <rect x="359" y="151" width="42" height="115" stroke="#3ecf8e"/>
+            <rect x="516" y="454" width="50" height="91" stroke="#ffb648"/>
+            <rect x="143" y="390" width="41" height="77" stroke="#c07cff"/>
+            <rect x="261" y="120" width="37" height="82" stroke="#39d5d5"/>
+            <rect x="381" y="312" width="35" height="76" stroke="#ff7ac0"/>
+            <rect x="257" y="183" width="35" height="70" stroke="#c07cff"/>
+            <rect x="156" y="22" width="33" height="69" stroke="#c07cff"/>
+            <rect x="210" y="81" width="33" height="69" stroke="#c07cff"/>
+            <rect x="417" y="128" width="32" height="70" stroke="#ff7ac0"/>
+            <rect x="311" y="182" width="32" height="68" stroke="#ff7ac0"/>
+            <g><rect x="393" y="380" width="146" height="32" fill="#ff5a5a"/><text x="401" y="403">black-king</text></g>
+            <g><rect x="199" y="166" width="146" height="32" fill="#4da3ff"/><text x="207" y="189">white-king</text></g>
+            <g><rect x="358" y="119" width="159" height="32" fill="#3ecf8e"/><text x="366" y="142">black-queen</text></g>
+            <g><rect x="142" y="358" width="146" height="32" fill="#c07cff"/><text x="150" y="381">white-pawn</text></g>
+          </svg>
+          <figcaption>사진: <a href="https://huggingface.co/datasets/Francesco/chess-pieces-mjzgj" target="_blank" rel="noopener">Roboflow 100</a>, CC BY 4.0</figcaption>
+        </figure>
+        <div>
+          <h2>내 물건을 찾는 모델을 만들어요</h2>
+          <ol class="start-steps">
+            <li><b>데이터 올리기</b><span>휴대폰으로 찍은 사진이나 영상이면 돼요.</span></li>
+            <li><b>라벨 붙이기</b><span>무엇이 어디 있는지 상자로 알려 줘요. 자동 라벨이 초안을 그려 줘요.</span></li>
+            <li><b>학습</b><span>이 컴퓨터가 사진을 보고 배워요.</span></li>
+            <li><b>추론</b><span>새 사진, 영상, 웹캠에서 물건을 찾아요.</span></li>
+          </ol>
+          <div class="start-go">
+            <span id="next-step" hidden></span>
+            <button class="db" id="start-try" type="button" data-go="infer">학습 없이 먼저 써 보기</button>
+          </div>
+        </div>
       </div>
-      <div class="next-step" id="next-step" hidden></div>
     </div>
 
     <!-- a dataset's statistics, from its card menu -->
     <div id="ds-detail" hidden>
       <div class="dim small" id="ds-sub"></div>
       <div class="toolbar" id="ds-actions"></div>
-      <div class="sec2"><div class="st">클래스별 상자</div><div id="ds-classes-bars"></div></div>
       <div class="warns" id="ds-warns"></div>
+      <div class="pics" id="ds-pics"></div>
+      <button class="db" id="ds-more" type="button" hidden></button>
+      <div class="sec2"><div class="st" id="ds-bars-title">클래스별 상자</div><div id="ds-classes-bars"></div></div>
     </div>
 
     <!-- a registered model's code -->
@@ -319,6 +350,7 @@
 
     <div id="detail" hidden>
       <div class="dim small" id="detail-sub"></div>
+      <div class="result" id="result" hidden></div>
       <div class="track" id="detail-bar" style="margin-top:10px" hidden><div class="fill"></div></div>
       <div class="msg" id="detail-msg" role="status" aria-live="polite"></div>
       <details class="log" id="detail-log" hidden><summary>로그 끝부분</summary><pre></pre></details>
@@ -384,7 +416,9 @@
       <div class="sec2" id="info" hidden>
         <div class="st">학습 정보</div>
         <div class="facts" id="info-facts"></div>
-        <div id="info-classes" style="margin-top:10px"></div>
+        <details id="info-more"><summary>자세한 설정</summary>
+          <div class="facts" id="info-settings" style="margin-top:8px"></div>
+          <div id="info-classes" style="margin-top:12px"></div></details>
       </div>
 
       <div class="sec2" id="code-box" hidden>
@@ -520,6 +554,10 @@ document.querySelectorAll("#nav button").forEach((b) => b.onclick = () => show(b
 document.addEventListener("click", (e) => {
   const go = e.target.closest("[data-go]");
   if (go) show(go.dataset.go);
+  if (go?.dataset.next === "data") {          // nothing to show yet: straight to picking pictures
+    document.querySelector('#ds-tabs [data-tab="images"]').click();
+    $("ds-images").click();
+  }
   // one open menu at a time, and a click elsewhere closes it
   document.querySelectorAll("details.menu[open]").forEach((m) => { if (!m.contains(e.target)) m.open = false; });
 });
@@ -765,9 +803,9 @@ function renderSteps(datasets, jobs, models) {
   const step = next && document.querySelector(`#steps .stp[data-step="${next}"]`);
   $("next-step").hidden = !step;
   if (step && changed("next-step", next, i18n.lang)) {
-    $("next-step").innerHTML = `<span><b>${T("다음 할 일")}</b> · ${esc(step.textContent.replace(/^\d+/, "").trim())}</span>
-      <button class="db sm go" type="button" data-go="${step.dataset.go}">${T("바로 가기")}</button>`;
+    $("next-step").innerHTML = `<button class="db go" type="button" data-go="${step.dataset.go}" data-next="${next}">${T("다음 할 일")}: ${esc(step.textContent.replace(/^\d+/, "").trim())}</button>`;
   }
+  $("start-try").hidden = done.infer || next === "infer";
 }
 $("steps-show").onclick = () => { stepsShown = true; $("steps").hidden = false; $("steps-done").hidden = true; };
 
@@ -777,13 +815,15 @@ function renderDatasets(datasets) {
   const openMenu = document.querySelector("#datasets details.menu[open]")?.dataset.id;
   $("datasets").innerHTML = datasets.map((d) => {
     const pct = d.images ? Math.round(d.labelled / d.images * 100) : 0;
+    const classify = d.task === "classify";
     return `
-    <div class="card">
+    <div class="card ds">
+      ${d.images ? `<button type="button" class="face" data-stats="${d.id}" data-face="${d.id}" title="${T("사진 보기")}" aria-label="${T("사진 보기")}: ${esc(d.name)}">${faces[d.id]?.html || ""}</button>` : ""}
       <div class="top"><span class="nm">${esc(d.name)}</span><span class="dim small">#${d.id}</span>
         ${d.task === "segment" ? `<span class="chip">${T("윤곽")}</span>` : d.task === "pose" ? `<span class="chip">${T("키포인트")}</span>` : d.task === "classify" ? `<span class="chip">${T("분류")}</span>` : ""}<span class="grow"></span>
         <details class="menu" data-id="${d.id}"><summary class="db sm" title="더 보기" aria-label="더 보기">⋯</summary>
           <div class="menu-list">
-            <button data-stats="${d.id}">통계 보기</button>
+            <button data-stats="${d.id}">사진과 통계</button>
             <button data-autolabel="${d.id}">전체 자동 라벨</button>
             <button data-export="${d.id}">zip으로 내보내기</button>
             <button data-duplicate="${d.id}">복제</button>
@@ -796,8 +836,8 @@ function renderDatasets(datasets) {
       ${d.classes.length ? `<div class="chips">${d.classes.slice(0, 12).map((c) =>
           `<span class="chip">${esc(c)}</span>`).join("")}${d.classes.length > 12 ? `<span class="chip">+${d.classes.length - 12}</span>` : ""}</div>` : ""}
       <div class="actions">
-        <a class="db sm" href="label/${d.id}">${d.task === "classify" ? T("클래스 붙이기") : T("상자 그리기")}</a>
-        <button class="db sm" data-train="${d.id}" ${d.labelled ? "" : "disabled title='상자를 그려야 학습할 수 있어요'"}>이 데이터로 학습</button>
+        <a class="db sm" href="label/${d.id}">${T(classify ? "클래스 붙이기" : "상자 그리기")}</a>
+        <button class="db sm" data-train="${d.id}" ${d.labelled ? "" : `disabled title="${T(classify ? "클래스를 붙여야 학습할 수 있어요" : "상자를 그려야 학습할 수 있어요")}"`}>이 데이터로 학습</button>
       </div>
     </div>`;
   }).join("") || `<div class="empty">아직 데이터셋이 없어요.<br>위에서 사진이나 zip을 올려 봐요.</div>`;
@@ -816,6 +856,74 @@ function renderDatasets(datasets) {
   on("train", (id) => { show("train"); $("job-dataset").value = String(id); showTrainTask(); });
   document.querySelectorAll("[data-pick]").forEach((el) => { el.onclick = null; el.onchange = updateMergeButton; });
   updateMergeButton();
+  datasets.filter((d) => d.images).forEach(showFace);
+}
+
+// ---------------------------------------------------------------- pictures
+// a picture in a square, with what is labelled on it: the overlay is cut to the
+// square exactly as the picture is (object-fit: cover = "xMidYMid slice")
+const COLORS = ["#ff5a5a","#4da3ff","#3ecf8e","#ffb648","#c07cff","#39d5d5","#ff7ac0","#9dd23a","#ff9060"];
+const colorOf = (c) => COLORS[c % COLORS.length];
+const thumbUrl = (id, p, w) => `/api/datasets/${id}/image/${p.index}?name=${encodeURIComponent(p.name)}&w=${w}`;
+function drawLabels(img, boxes) {
+  const w = img.naturalWidth, h = img.naturalHeight, r = w / Math.max(img.clientWidth, 1) * 2.4;
+  const at = (x, y) => `${(x * w).toFixed(1)},${(y * h).toFixed(1)}`;
+  const shapes = boxes.map((b) => {
+    const c = colorOf(b.cls);
+    const outline = b.points
+      ? `<polygon points="${b.points.map(([x, y]) => at(x, y)).join(" ")}" fill="${c}" fill-opacity=".35" stroke="${c}"/>`
+      : `<rect x="${(b.cx - b.w / 2) * w}" y="${(b.cy - b.h / 2) * h}" width="${b.w * w}" height="${b.h * h}" fill="none" stroke="${c}"/>`;
+    return outline + (b.kpts || []).filter((k) => k[2] > 0).map(([x, y]) =>
+      `<circle cx="${x * w}" cy="${y * h}" r="${r}" fill="${c}" stroke="#fff"/>`).join("");
+  }).join("");
+  img.insertAdjacentHTML("afterend", `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${shapes}</svg>`);
+}
+function fillPictures(host, id, pictures, w) {
+  host.querySelectorAll("img[data-p]").forEach((img) => {
+    const p = pictures[img.dataset.p];
+    img.removeAttribute("data-p");
+    if (p.boxes.length) img.addEventListener("load", () => drawLabels(img, p.boxes), { once: true });
+    img.src = thumbUrl(id, p, w);
+  });
+}
+
+// a dataset card's four pictures; kept, so a redraw of the list does not ask again
+const faces = {};
+async function showFace(d) {
+  const sig = `${d.images}/${d.labelled}/${d.task}`;
+  if (faces[d.id]?.sig === sig) return;
+  faces[d.id] = { sig, html: faces[d.id]?.html || "" };
+  let r;
+  try { r = await api(`/api/datasets/${d.id}/pictures?limit=4&spread=1`); }
+  catch { delete faces[d.id]; return; }
+  const face = document.querySelector(`[data-face="${d.id}"]`);
+  if (!face) return;
+  face.innerHTML = r.pictures.map((_, i) => `<span class="pic"><img alt="" data-p="${i}"></span>`).join("");
+  fillPictures(face, d.id, r.pictures, 200);
+  await Promise.all([...face.querySelectorAll("img")].map((img) => img.decode().catch(() => {})));
+  if (faces[d.id]?.sig === sig) faces[d.id].html = face.innerHTML;
+}
+
+// the opened dataset's pictures, a page at a time; each opens on the label page
+let picsOf = null;
+async function showPictures(d, more = false) {
+  const host = $("ds-pics");
+  if (!more) { host.innerHTML = ""; $("ds-more").hidden = true; picsOf = d.id; }
+  const offset = host.children.length;
+  let r;
+  try { r = await api(`/api/datasets/${d.id}/pictures?offset=${offset}&limit=${more ? 48 : 18}`); } catch { return; }
+  if (picsOf !== d.id || host.children.length !== offset) return;     // another one was opened meanwhile
+  host.insertAdjacentHTML("beforeend", r.pictures.map((p, i) => {
+    const tag = d.task === "classify" ? (p.cls == null ? T("클래스 없음") : d.classes[p.cls] ?? p.cls)
+      : p.labelled ? "" : T("라벨 없음");
+    return `<a class="pic" href="label/${d.id}#${p.index}" title="${esc(p.name)}"><img alt="${esc(p.name)}" loading="lazy" data-p="${i}">
+      ${tag === "" ? "" : `<span class="tag" ${p.cls == null ? "" : `style="background:${colorOf(p.cls)}"`}>${esc(tag)}</span>`}</a>`;
+  }).join(""));
+  fillPictures(host, d.id, r.pictures, 320);
+  const left = r.total - host.children.length;
+  $("ds-more").hidden = left <= 0;
+  $("ds-more").textContent = T`사진 더 보기 (${left}장 남음)`;
+  $("ds-more").onclick = () => showPictures(d, true);
 }
 
 const pickedIds = () => [...document.querySelectorAll("[data-pick]:checked")].map((el) => Number(el.dataset.pick));
@@ -906,11 +1014,12 @@ async function showStats(datasetId) {
   leaveJob();
   pane("dataset");
   $("detail-title").textContent = d ? d.name : `#${datasetId}`;
-  $("detail-tag").textContent = d?.task === "segment" ? T("윤곽") : d?.task === "pose" ? T("키포인트") : "";
+  $("detail-tag").textContent = d?.task === "segment" ? T("윤곽") : d?.task === "pose" ? T("키포인트") : d?.task === "classify" ? T("분류") : "";
   $("detail-tag").className = "state";
   $("ds-sub").textContent = d ? `#${d.id} · ${T`이미지 ${d.images}`} · ${T`라벨 ${d.labelled}`} · ${T`클래스 ${d.classes.length}`}` : "";
-  $("ds-actions").innerHTML = `<a class="db" href="label/${datasetId}">${T("상자 그리기")}</a>
-    <button class="db" type="button" data-ds-train="${datasetId}" ${d?.labelled ? "" : "disabled"}>${T("이 데이터로 학습")}</button>
+  const classify = s.task === "classify";
+  $("ds-actions").innerHTML = `<a class="db" href="label/${datasetId}">${T(classify ? "클래스 붙이기" : "상자 그리기")}</a>
+    <button class="db go" type="button" data-ds-train="${datasetId}" ${d?.labelled ? "" : "disabled"}>${T("이 데이터로 학습")}</button>
     <button class="db" type="button" data-ds-auto="${datasetId}">${T("전체 자동 라벨")}</button>`;
   $("ds-actions").querySelector("[data-ds-train]").onclick = () => { show("train"); $("job-dataset").value = String(datasetId); showTrainTask(); };
   $("ds-actions").querySelector("[data-ds-auto]").onclick = () => autolabelAll(datasetId);
@@ -918,9 +1027,11 @@ async function showStats(datasetId) {
   const rows = s.per_class.map((c) => ({ name: c.name, value: c.boxes, share: c.boxes / most, low: c.boxes === 0 }));
   if (s.task === "segment") rows.push({ name: T("윤곽"), value: s.outlines, share: s.outlines / Math.max(1, s.boxes) });
   if (s.task === "pose") s.per_keypoint.forEach((k) => rows.push({ name: `· ${k.name}`, value: k.placed, share: k.placed / Math.max(1, s.boxes) }));
-  $("ds-classes-bars").innerHTML = barRows(rows, [T("클래스"), T`상자 합계 ${s.boxes}`]);
+  $("ds-classes-bars").innerHTML = barRows(rows, [T("클래스"), classify ? T`사진 합계 ${s.boxes}` : T`상자 합계 ${s.boxes}`]);
+  $("ds-bars-title").textContent = T(classify ? "클래스별 사진" : "클래스별 상자");
+  if (d) showPictures(d);
   const warn = [];
-  if (s.unlabelled.length) warn.push(T`라벨 없음 ${s.unlabelled.length}장`);
+  if (s.unlabelled.length) warn.push(classify ? T`클래스 없는 사진 ${s.unlabelled.length}장` : T`라벨 없음 ${s.unlabelled.length}장`);
   if (s.empty_labels.length) warn.push(T`빈 라벨(배경) ${s.empty_labels.length}장`);
   if (s.tiny_boxes) warn.push(T`아주 작은 상자 ${s.tiny_boxes}개`);
   if (s.unknown_class_boxes) warn.push(T`클래스 범위 밖 ${s.unknown_class_boxes}개`);
@@ -928,7 +1039,7 @@ async function showStats(datasetId) {
   if (s.boxes_without_keypoints) warn.push(T`키포인트 없는 상자 ${s.boxes_without_keypoints}개`);
   // one class and no background pictures
   const used = s.per_class.filter((c) => c.boxes > 0);
-  if (used.length === 1 && !s.empty_labels.length && s.boxes)
+  if (!classify && used.length === 1 && !s.empty_labels.length && s.boxes)
     warn.push(T`클래스가 '${used[0].name}' 하나뿐이고 배경 사진이 없어요. 이 모델은 비슷한 다른 물체도 '${used[0].name}'로 잡을 수 있어요. 다른 물체만 찍힌 사진을 상자 없이 저장해 넣으면 구분하는 법을 배워요.`);
   $("ds-warns").innerHTML = warn.map((w) => `<div>${esc(w)}</div>`).join("");
   scrollToPane();
@@ -1321,10 +1432,29 @@ function render(job) {
   $("epochs").innerHTML = rows.slice().reverse().map((r) =>
     `<tr><td>${r.epoch}</td><td>${fmt(r.loss)}</td><td>${fmt(r.map50_95)}</td><td>${fmt(r.seconds, 1)}</td></tr>`).join("");
   if (train && !$("chart-box").hidden) chart(rows, job.epochs);
+  renderResult(job, active);
+  // while it learns, the curve is what there is to see; once done, trying it out
+  const chartAt = active ? $("try-row") : $("info");
+  if ($("chart-box").nextElementSibling !== chartAt) $("detail").insertBefore($("chart-box"), chartAt);
   renderInfo(job);
   renderCode(job);
   loadReport(job);
   loadPredictions(job);
+}
+
+// how good the model came out, in plain words, over its number
+function renderResult(job, active) {
+  const v = job.kind === "train" && !active ? job.best_map : null;
+  $("result").hidden = v == null;
+  if (v == null) return;
+  const classify = job.task === "classify", n = job.run?.data?.val?.images;
+  const words = classify ? T`사진 100장 중 ${Math.floor(v * 100 + 1e-6)}장을 맞혀요`
+    : v >= 0.6 ? T("아주 잘 찾아요") : v >= 0.4 ? T("잘 찾아요") : v >= 0.2 ? T("어느 정도 찾아요")
+    : T("아직 많이 놓쳐요. 사진을 더 넣고 라벨을 붙여 봐요");
+  $("result").innerHTML = `<div class="num">${fmt(v)}</div><div class="say"><b>${esc(words)}</b>
+    <span class="track"><span class="fill" style="width:${Math.round(v * 100)}%"></span></span>
+    <span>${n ? T`학습에 안 쓴 사진 ${n}장으로 잰 ${metricOf(job)} 점수예요. 1에 가까울수록 정확해요.`
+      : T`${metricOf(job)} 점수예요. 1에 가까울수록 정확해요.`}</span></div>`;
 }
 
 // what the run was set up with and, once over, how it went (run.json + summary.json)
@@ -1357,16 +1487,19 @@ function renderInfo(job) {
                   scratch: "처음부터 (무작위)", custom: "직접 준 네트워크" }[run.start?.kind]
     || (run.start?.path ? T`이전 학습 · ${short(run.start.path)}` : "—");
   const split = run.data || {}, tr = split.train, va = split.val;
-  const count = (d) => d ? T`${d.images}장 · 상자 ${d.boxes}` + (d.background_images ? ` · ${T`배경 ${d.background_images}`}` : "") : "—";
+  const classify = job.task === "classify";
+  const count = (d) => d ? classify ? T`${d.images}장` : T`${d.images}장 · 상자 ${d.boxes}` + (d.background_images ? ` · ${T`배경 ${d.background_images}`}` : "") : "—";
   const o = run.optimizer || {};
   const v = run.versions || {};
-  const facts = [
-    ["모델 구조", `ed-${run.variant} · ${T`파라미터 ${m(run.params)}`}`],
-    ["시작 가중치", start],
+  const plain = [
     ["학습 데이터", count(tr)],
     ["검증 데이터", count(va)],
-    ["학습하는 파라미터", `${m(run.trainable_params)} · ${run.freeze ? T`${run.freeze} 고정` : T("전체")}`],
+    ["시작 가중치", start],
     ["장치", `${run.gpu || run.device}${run.amp ? " · AMP" : ""}`],
+  ];
+  const settings = [
+    ["모델 구조", `ed-${run.variant} · ${T`파라미터 ${m(run.params)}`}`],
+    ["학습하는 파라미터", `${m(run.trainable_params)} · ${run.freeze ? T`${run.freeze} 고정` : T("전체")}`],
     ["옵티마이저", o.name ? `${o.name} · lr ${+o.lr.toPrecision(3)}${o.lr_from && o.lr_from !== "set" ? ` (${T`배치 ${run.batch} 기준 자동`})` : ""} · ${T`백본 ${+o.lr_backbone.toPrecision(3)}`} · wd ${o.weight_decay}` : "—"],
     ["스케줄", o.name ? `warmup ${T`${o.warmup_epochs}에폭`} → cosine · clip ${o.grad_clip}` : "—"],
     ["증강", augmentText(run.augment || []) || "—"],
@@ -1376,9 +1509,10 @@ function renderInfo(job) {
     ["버전", [v.easydetect && `easydetect ${v.easydetect}`, v.torch && `torch ${v.torch}`, v.cuda && `CUDA ${v.cuda}`].filter(Boolean).join(" · ")],
     run.resumed_at_epoch ? ["이어서 학습한 곳", T`${run.resumed_at_epoch}에폭부터`] : null,
   ].filter(Boolean);
-  $("info-facts").innerHTML = facts.map(([k, x]) => `<div><span>${k}</span>${esc(x)}</div>`).join("");
+  for (const [id, list] of [["info-facts", plain], ["info-settings", settings]])
+    $(id).innerHTML = list.map(([k, x]) => `<div><span>${k}</span>${esc(x)}</div>`).join("");
   const names = run.names ? Object.values(run.names) : [];
-  $("info-classes").innerHTML = names.length && tr ? `<table class="mk-table"><tr><th data-en="Class">클래스</th><th>학습 상자</th>${va ? "<th>검증 상자</th>" : ""}</tr>`
+  $("info-classes").innerHTML = names.length && tr ? `<table class="mk-table"><tr><th data-en="Class">클래스</th><th>${classify ? "학습 사진" : "학습 상자"}</th>${va ? `<th>${classify ? "검증 사진" : "검증 상자"}</th>` : ""}</tr>`
     + names.map((n, i) => `<tr><td>${esc(n)}</td><td>${tr.per_class[i] ?? "—"}</td>${va ? `<td>${va.per_class[i] ?? "—"}</td>` : ""}</tr>`).join("")
     + "</table>" : "";
 }

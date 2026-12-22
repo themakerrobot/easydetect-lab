@@ -170,7 +170,7 @@ function renderGrid() {
       const tag = c == null ? `<span class="tag none">${T("클래스 없음")}</span>`
         : `<span class="tag" style="background:${COLORS[c % COLORS.length]}">${esc(dataset.classes[c] ?? c)}</span>`;
       return `<div class="tile${picked.has(i) ? " on" : ""}" data-i="${i}" title="${esc(file.name)}">
-        <img loading="lazy" alt="" src="${fileUrl("image", i)}">${tag}</div>`;
+        <img loading="lazy" alt="" src="${fileUrl("image", i)}&w=320">${tag}</div>`;
     }).join("");
   }
   showPicked();
@@ -314,5 +314,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "Escape") { picked.clear(); showPicked(); }
 });
 addEventListener("langchange", () => { renderClasses(); renderFilter(); renderGrid(); });
-load().catch((e) => notify(e.message, true, 0));
+load().then(() => {                          // a picture picked among the dataset's: go to it
+  if (/^#\d+$/.test(location.hash)) document.querySelector(`#grid .tile[data-i="${location.hash.slice(1)}"]`)?.scrollIntoView({ block: "center" });
+}).catch((e) => notify(e.message, true, 0));
 </script>

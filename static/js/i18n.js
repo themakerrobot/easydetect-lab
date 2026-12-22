@@ -8,10 +8,39 @@
 // Anything without an entry stays Korean rather than breaking.
 (() => {
   const EN = {
+    // pictures, the start screen, the result
+    "(오른쪽)": "(right)",
+    "라벨 붙이기": "Label it",
+    "휴대폰으로 찍은 사진이나 영상이면 돼요.": "Photos or a video from your phone will do.",
+    "무엇이 어디 있는지 상자로 알려 줘요. 자동 라벨이 초안을 그려 줘요.": "Draw boxes to show what is where. Auto-label drafts them for you.",
+    "이 컴퓨터가 사진을 보고 배워요.": "This computer learns from the pictures.",
+    "새 사진, 영상, 웹캠에서 물건을 찾아요.": "It finds your things in new photos, videos and the webcam.",
+    "내 물건을 찾는 모델을 만들어요": "Make a model that finds your own things",
+    "학습 없이 먼저 써 보기": "Try one without training",
+    "체스판 사진에서 찾은 말마다 상자와 이름이 붙어 있어요": "A chessboard photo with a box and a name on every piece found",
+    "사진:": "Photo:",
+    "사진과 통계": "Pictures and numbers",
+    "사진 보기": "See the pictures",
+    "라벨 없음": "No label",
+    "사진 더 보기 ({0}장 남음)": "More pictures ({0} left)",
+    "클래스별 사진": "Pictures per class",
+    "사진 합계 {0}": "{0} pictures in total",
+    "클래스 없는 사진 {0}장": "{0} pictures without a class",
+    "클래스를 붙여야 학습할 수 있어요": "Give some pictures a class first",
+    "사진 100장 중 {0}장을 맞혀요": "Right on {0} pictures out of 100",
+    "아주 잘 찾아요": "Finds them very well",
+    "잘 찾아요": "Finds them well",
+    "어느 정도 찾아요": "Finds some of them",
+    "아직 많이 놓쳐요. 사진을 더 넣고 라벨을 붙여 봐요": "Still misses many. Add and label more pictures",
+    "학습에 안 쓴 사진 {0}장으로 잰 {1} 점수예요. 1에 가까울수록 정확해요.": "{1}, measured on {0} pictures kept out of training. Closer to 1 is better.",
+    "{0} 점수예요. 1에 가까울수록 정확해요.": "{0} score. Closer to 1 is better.",
+    "자세한 설정": "All the settings",
+    "학습 사진": "Training pictures",
+    "검증 사진": "Validation pictures",
     // header, steps, panels
     "데이터셋": "Datasets", "학습": "Train", "추론": "Predict", "모델": "Models",
     "노트북 CPU로 15분이면 끝나요.": "About 15 minutes on a laptop CPU.",
-    
+
     ".pt는 학습 시작 모델로도 쓸 수 있어요. 믿을 수 있는 파일만 올리세요.": "A .pt can also be a start model for training. Upload only files you trust.",
     "easydetect hub에서 받은 모델이면, 상업용은 그 데이터셋 조건을 먼저 확인하세요.": "A model from easydetect hub: check its dataset's terms before commercial use.", "{0}클래스": "{0} classes",
     "COCO 80가지 물체": "COCO's 80 objects", "인터넷이 되면 hub 이름으로도 돼요": "Online, a hub name works too",
@@ -46,7 +75,7 @@
     "사용률": "Load", "메모리": "Memory",
 
     // datasets
-    "사진·영상·zip을 올리고, 상자를 그린 뒤 학습에 써요.": "Add photos, video or a zip, draw boxes, then train on it.",
+    "사진·영상·zip을 올리고, 라벨을 붙인 뒤 학습에 써요.": "Add photos, video or a zip, label it, then train on it.",
     "이미지": "Images", "영상": "Video", "폴더": "Folder",
     "이미지를 끌어다 놓거나 눌러요": "Drop images here, or click", "여러 장 한 번에": "As many as you like",
     "영상을 끌어다 놓거나 눌러요": "Drop a video here, or click", "일정 간격으로 프레임을 뽑아요": "Frames are taken at an interval",
@@ -62,7 +91,7 @@
     "{0}개 파일 · {1} 외": "{0} files · {1} and more",
     "이미지 {0}": "{0} images", "라벨 {0}/{1}": "labelled {0}/{1}", "라벨 {0}": "{0} labelled",
     "{0}장 추가": "{0} added", "클래스 {0}": "classes {0}",
-    "더 보기": "More", "통계 보기": "Statistics", "전체 자동 라벨": "Auto-label all",
+    "더 보기": "More", "전체 자동 라벨": "Auto-label all",
     "zip으로 내보내기": "Export as zip", "복제": "Duplicate", "병합 선택": "Select to merge", "삭제": "Delete",
     "라벨": "Labelled", "이 데이터로 학습": "Train on this",
     "상자를 그려야 학습할 수 있어요": "Draw some boxes first",
@@ -177,10 +206,9 @@
 
     // the job panel
     "시작하기": "Getting started", "닫기": "Close",
-    "네 단계면 내 물건을 찾는 모델이 생겨요. 작업을 누르면 여기서 결과를 봐요.":
-      "Four steps to a model that finds your objects. Click a job to see it here.",
-    "사진·영상·Roboflow zip": "Photos, video, a Roboflow zip", "자동 라벨로 초안을 받아요": "Auto-label drafts them for you",
-    "COCO에서 시작해 몇 분": "Minutes, starting from COCO", "추론 · 배포": "Predict · deploy", "웹캠·영상 · OpenVINO IR": "Webcam, video · OpenVINO IR",
+
+
+
     "중지": "Stop", "이어서 학습": "Train more", "평가": "Evaluate", "모델로 등록": "Register model", "다운로드": "Download",
     "로그": "Log", "결과 이미지 zip": "Result images (zip)", "결과 영상": "Result video",
     "이 작업과 결과 파일을 지워요": "Deletes this job and its files",
@@ -336,7 +364,7 @@
 
     // added with the design review: the overview, the panes, the form's checks
     "다섯 단계를 모두 해 봤어요": "You've been through all five steps", "단계 보기": "Show the steps",
-    "다음 할 일": "Next", "바로 가기": "Go there", "#{0} 학습 결과": "run #{0}",
+    "다음 할 일": "Next", "#{0} 학습 결과": "run #{0}",
     "클래스별 상자": "Boxes per class", "상자 합계 {0}": "{0} boxes in total", "로그 끝부분": "End of the log",
     "놓친 이미지만 보기": "Only missed images", "놓친 이미지가 없어요": "No missed images", "설명": "More",
     "카메라 화면과 찾은 결과는 가운데 칸에 나와요.": "The camera and what it finds show in the middle pane.",

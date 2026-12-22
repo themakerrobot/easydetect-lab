@@ -209,7 +209,8 @@ async function boot() {
   renderTask(); renderFolders(); renderClasses(); renderFiles();
   // open on a picture with boxes: exports often lead with background frames,
   // and an empty first page reads as labels that failed to load
-  const first = dataset.files.findIndex((f) => f.boxes > 0);
+  const asked = /^#\d+$/.test(location.hash) ? Number(location.hash.slice(1)) : -1;   // from the dataset's pictures
+  const first = dataset.files[asked] ? asked : dataset.files.findIndex((f) => f.boxes > 0);
   await load(Math.max(first, 0));
   document.addEventListener("keydown", onKey);
 }
@@ -469,12 +470,12 @@ function renderFiles() {
     const row = document.createElement("button");
     row.type = "button";
     row.setAttribute("role", "listitem");
-    row.className = "file" + (f.boxes > 0 ? " done" : f.labelled ? " empty" : "");
+    row.className = "file pictured" + (f.boxes > 0 ? " done" : f.labelled ? " empty" : "");
     row.title = f.boxes > 0 ? T`상자 ${f.boxes}개` : f.labelled ? T("빈 라벨 (배경 이미지)") : T("아직 상자가 없어요");
     row.setAttribute("aria-current", i === index);
     const label = folder ? f.name.slice(folder.length + 1) : f.name;   // the folder is already chosen
     // a file name is the disk's, not ours: escaped, never markup
-    row.innerHTML = `<span class="dot"></span><span>${esc(label)}</span><span class="n">${f.boxes > 0 ? f.boxes : ""}</span>`;
+    row.innerHTML = `<span class="mini"><img alt="" loading="lazy" src="${pictureUrl("image", i)}&w=96"><span class="dot"></span></span><span>${esc(label)}</span><span class="n">${f.boxes > 0 ? f.boxes : ""}</span>`;
     row.onclick = () => load(i);
     $("files").append(row);
   });

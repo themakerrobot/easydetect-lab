@@ -36,9 +36,9 @@ from urllib.parse import urlsplit
 import yaml
 from easydetect.data.labels import label_path as shared_label_path
 from easydetect.utils.imageio import cv2_path, imread, imwrite  # any path, Hangul included
-from fastapi import FastAPI, Form, HTTPException, UploadFile
+from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from db import Database
@@ -428,9 +428,78 @@ def _file_entry(image: Path, images_root: Path) -> dict:
 # picture when the folder changed in between — boxes saved onto the wrong image.
 
 
+#: how wide a small picture may be asked for (``?w=``): the lists show many at once
+_THUMB_WIDTHS = (32, 960)
+
+
 @app.get("/api/datasets/{dataset_id}/image/{index}")
-def dataset_image(dataset_id: int, index: int, name: str | None = None):
-    return FileResponse(_image_at(_dataset(dataset_id), index, name))
+def dataset_image(request: Request, dataset_id: int, index: int, name: str | None = None,
+                  w: int | None = None):
+    """The picture as it is on disk, or a small JPEG of it no wider than ``w``."""
+    image = _image_at(_dataset(dataset_id), index, name)
+    if w is None:
+        return FileResponse(image)
+    width = min(max(w, _THUMB_WIDTHS[0]), _THUMB_WIDTHS[1])
+    try:
+        stat = image.stat()
+    except OSError:
+        raise HTTPException(404, "그런 이미지가 없어요") from None
+    stamp = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}-{width}"'
+    headers = {"ETag": stamp, "Cache-Control": "no-cache"}       # asked again, answered 304
+    if request.headers.get("if-none-match") == stamp:
+        return Response(status_code=304, headers=headers)
+    small = _thumbnail(str(image), stat.st_mtime_ns, width)
+    if small is None:                      # a format OpenCV cannot read: the browser may
+        return FileResponse(image)
+    return Response(small, media_type="image/jpeg", headers=headers)
+
+
+@functools.lru_cache(maxsize=512)
+def _thumbnail(path: str, mtime_ns: int, width: int) -> bytes | None:
+    """``path`` as a JPEG at most ``width`` wide; None when it cannot be read."""
+    import cv2
+
+    picture = imread(path)
+    if picture is None:
+        return None
+    h, k = picture.shape[0], width / picture.shape[1]
+    if k < 1:
+        picture = cv2.resize(picture, (width, max(1, round(h * k))), interpolation=cv2.INTER_AREA)
+    ok, data = cv2.imencode(".jpg", picture, [cv2.IMWRITE_JPEG_QUALITY, 80])
+    return data.tobytes() if ok else None
+
+
+@app.get("/api/datasets/{dataset_id}/pictures")
+def dataset_pictures(dataset_id: int, offset: int = 0, limit: int = 24, spread: bool = False):
+    """A page of pictures with what is on each, for the grids that show them.
+
+    ``spread`` picks ``limit`` of them evenly over the whole set instead, from
+    those with something on them when there are any: a set's face."""
+    dataset = _dataset(dataset_id)
+    root, images = Path(dataset["images_dir"]), _images(dataset)
+    limit, offset = min(max(limit, 1), 60), max(offset, 0)
+    if spread:
+        # look at a few dozen, not at every label of a 10,000-picture set
+        step = max(len(images) // (limit * 8), 1)
+        pool = [_picture(dataset, root, images, i) for i in range(0, len(images), step)]
+        pool = [p for p in pool if p["cls"] is not None or p["boxes"]] or pool
+        step = max(len(pool) / limit, 1)
+        page = [pool[int(k * step)] for k in range(min(limit, len(pool)))]
+    else:
+        page = [_picture(dataset, root, images, i)
+                for i in range(offset, min(offset + limit, len(images)))]
+    return {"total": len(images), "pictures": page}
+
+
+def _picture(dataset: dict, root: Path, images: list[Path], index: int) -> dict:
+    label = label_path(images[index])
+    out = {"index": index, "name": images[index].relative_to(root).as_posix(),
+           "labelled": label.exists(), "cls": None, "boxes": []}
+    if _is_classify(dataset):
+        out["cls"] = read_class(label)
+    else:
+        out["boxes"] = read_labels(label, _kpt_shape(dataset))
+    return out
 
 
 @app.get("/api/datasets/{dataset_id}/labels/{index}")
@@ -2396,10 +2465,12 @@ def _ensure_split(dataset: dict, val_ratio: float) -> str | None:
     """
     root = Path(dataset["path"])
     cfg = yaml.safe_load((root / "data.yaml").read_text(encoding="utf-8")) or {}
-    if cfg.get("train") != cfg.get("val"):
+    if cfg.get("val") and cfg.get("train") != cfg.get("val"):
         return None  # the dataset came with its own split; leave it alone
 
     images = [image for image in _images(dataset) if label_path(image).exists()]
+    if cfg.get("train") and not cfg.get("val"):
+        images = _listed_for_training(root, images)      # a test split stays out of both
     if len(images) < 4:
         return f"only {len(images)} labelled images — validating on the same ones"
 
@@ -2415,6 +2486,19 @@ def _ensure_split(dataset: dict, val_ratio: float) -> str | None:
         yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8"
     )
     return f"{len(train)} train / {len(val)} val images"
+
+
+def _listed_for_training(root: Path, images: list[Path]) -> list[Path]:
+    """Those of ``images`` a data.yaml with a train split and no val names."""
+    from easydetect.data.dataset import list_images as split_images
+    from easydetect.data.dataset import load_data_yaml
+
+    try:
+        cfg = load_data_yaml(root / "data.yaml")
+        named = {f.resolve() for f in split_images(cfg["root"], cfg["train"], cfg["yaml_dir"])}
+    except (OSError, ValueError, KeyError):
+        return images
+    return [i for i in images if i.resolve() in named] or images
 
 
 def _split_lists(dataset: dict, arcname: dict[Path, PurePosixPath]) -> dict[str, list[str]]:
