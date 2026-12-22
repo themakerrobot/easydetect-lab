@@ -60,6 +60,7 @@ jobs:
           python-version: "3.11"
       - name: Tests on Windows
         run: |
+          (Get-CimInstance Win32_Processor).Name
           python -m pip install --upgrade pip
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt pytest httpx
