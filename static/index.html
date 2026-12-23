@@ -1294,6 +1294,7 @@ function pane(mode) {
   for (const [id, m] of [["guide", "guide"], ["detail", "job"], ["ds-detail", "dataset"],
                          ["model-detail", "model"], ["cam-panel", "cam"], ["pad-panel", "pad"]]) $(id).hidden = mode !== m;
   $("detail-close").hidden = mode === "guide";
+  if (mode === "guide") { $("scene").classList.remove("sweep"); sweep(); }
   if (mode !== "cam" && camStream) stopCam();
   if (mode !== "job") $("chart-tip").hidden = true;
 }
@@ -1407,6 +1408,8 @@ function render(job) {
     say("detail-msg", text);
   }
   $("detail-log").hidden = !log;
+  if (log && $("detail-log").dataset.job !== String(job.id)) $("detail-log").open = job.status === "failed" && !line;   // nothing else says why
+  $("detail-log").dataset.job = job.id;
   $("detail-log").querySelector("pre").textContent = log;
   const live = ["running", "exporting"].includes(job.status);
   $("detail-bar").hidden = !live;
@@ -1465,12 +1468,15 @@ const pieces = [...document.querySelectorAll("#scene svg > *")].map((el) => {
 function sweep() {
   const scene = $("scene");
   if (!calm.matches && !document.hidden && scene.offsetParent) {
+    const turn = scene.dataset.turn = String(Number(scene.dataset.turn || 0) + 1);
     scene.classList.remove("sweep"); void scene.offsetWidth; scene.classList.add("sweep");
     const from = performance.now();
-    const count = (now) => { const n = pieces.filter((x) => x <= now - from).length; $("scene-n").textContent = n; if (n < pieces.length) requestAnimationFrame(count); };
+    const count = (now) => { const n = pieces.filter((x) => x <= now - from).length; if (scene.dataset.turn !== turn) return; $("scene-n").textContent = n; if (n < pieces.length) requestAnimationFrame(count); };
     requestAnimationFrame(count);
   }
 }
+// shown again after another panel, it starts over: a hidden picture's movement would restart without its count
+$("scene").querySelector(".beam").addEventListener("animationend", () => $("scene").classList.remove("sweep"));
 sweep(); setInterval(sweep, 8000);
 
 // how good the model came out, in plain words, over its number

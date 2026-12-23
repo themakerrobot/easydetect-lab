@@ -539,6 +539,14 @@ a.pic:hover{outline:3px solid var(--acc);outline-offset:2px;translate:0 -3px}
 .job:has(.state.running),.job:has(.state.exporting){border-left-color:var(--acc)}
 .job .score{font-size:15px;font-weight:800}
 
+@media (prefers-color-scheme:light){
+  .stp:not(.on):not(.done) .cir{background:var(--ink3)}
+  .job.on .state.done{color:#23653F}
+}
+.tofix{padding:5px 8px 9px}
+.cls-more{padding:5px 8px;margin:-5px -4px -5px 0}
+.code .copy{padding:5px 11px}
+
 @media (prefers-reduced-motion:no-preference){
   .sweep .beam{opacity:1;animation:pass 1.7s linear both}
   .sweep svg > *{animation:hit .4s cubic-bezier(.2,1.5,.4,1) both;animation-delay:var(--d,0ms);transform-box:fill-box;transform-origin:center}
