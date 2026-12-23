@@ -37,6 +37,7 @@ class Products:
         self._busy = threading.Lock()               # one at a time
         self._loaded: dict[int, tuple[float, object]] = {}
         self._using = threading.Lock()
+        self._live: tuple[int, float, object] | None = None    # the webcam's
 
     # ---- folders
 
@@ -123,8 +124,9 @@ class Products:
 
     # ---- looking
 
-    def check(self, product: int, frame, strict: float):
-        """The result for one picture; ``strict`` over 1 calls more of them NG."""
+    def check(self, product: int, frame, strict: float, live: bool = False):
+        """The result for one picture; ``strict`` over 1 calls more of them NG.
+        ``live``: a webcam's, averaged with the looks just before while nothing moves."""
         path = self.folder(product) / "best.npz"
         if not path.is_file():
             raise HTTPException(400, "먼저 정상 사진을 배우게 해 주세요")
@@ -134,6 +136,12 @@ class Products:
                 self._loaded = {product: (stamp, _inspector()(path, verbose=False))}
             inspector = self._loaded[product][1]
             result = inspector(frame)[0]
+            if live:
+                if self._live is None or self._live[:2] != (product, stamp):
+                    from easydetect import Steady
+
+                    self._live = (product, stamp, Steady())
+                result = self._live[2](result)
         result.heat = result.heat * strict
         return result
 
@@ -231,7 +239,8 @@ def router(products: Products, decode, save, unique, thumbnail) -> APIRouter:
         return products.describe(product)
 
     @api.post("/{product}/check")
-    def check(product: int, image: UploadFile = None, strict: float = Form(1.0)):
+    def check(product: int, image: UploadFile = None, strict: float = Form(1.0),
+              live: bool = Form(False)):
         import cv2
 
         started = time.perf_counter()
@@ -239,7 +248,7 @@ def router(products: Products, decode, save, unique, thumbnail) -> APIRouter:
         if not 0.2 <= strict <= 5:
             raise HTTPException(400, "엄격함은 0.2에서 5 사이예요")
         try:
-            result = products.check(product, frame, strict)
+            result = products.check(product, frame, strict, live)
         except HTTPException:
             raise
         except Exception as exc:

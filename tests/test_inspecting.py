@@ -75,6 +75,11 @@ def test_learns_good_ones_and_finds_the_odd_one(inspecting):
     assert good["ok"] and not bad["ok"] and bad["regions"]
     assert look(picture(51, bad=True), strict=1.5)["score"] == pytest.approx(
         1.5 * bad["score"], rel=0.01)
+    # a webcam's: a product just put down is not judged until it lies still
+    assert not look(picture(50), live=True)["moving"]
+    assert look(picture(51, bad=True), live=True)["moving"]
+    still = look(picture(51, bad=True), live=True)
+    assert not still["moving"] and not still["ok"]
     got = client.get(f"/api/inspect/{product}/download")
     assert got.status_code == 200 and got.content[:2] == b"PK"
 

@@ -17,7 +17,7 @@
     "제품만 들어오게 끌어서 틀을 정해요. 화면에 비해 제품이 작으면 불량을 놓쳐요.": "Drag a frame around the product. When it is small in the picture, defects are missed.",
     "1. 정상 찍기": "1. Good products",
     "한 장 찍기 (스페이스바)": "Take one (space bar)", "3초마다 자동": "One every 3 s", "{0}초 뒤 · 멈추기": "In {0} · stop", "정사각": "Square", "가로": "Wide", "세로": "Tall",
-    "정상 제품을 익히는 중이에요. 그대로 두세요.": "Learning what a good product looks like.", "방금과 거의 같은 장면이에요. 제품을 조금 옮긴 뒤 찍어요.": "Almost the same picture as the last. Move the product a little first.",
+    "정상 제품을 익히는 중이에요. 그대로 두세요.": "Learning what a good product looks like.", "움직이는 중": "Moving", "멈추면 판정해요": "Judged once it is still", "방금과 거의 같은 장면이에요. 제품을 조금 옮긴 뒤 찍어요.": "Almost the same picture as the last. Move the product a little first.",
     "제품만 들어오게 끌어서 틀을 정해요. 틀 안쪽만 배우고 검사해요.": "Drag a frame around the product: only the inside is learnt and inspected.", "점선 안에 정상 제품을 놓고 셔터를 눌러요.": "Put a good product inside the dashed line, then press the shutter.",
     "조금 옮기거나 돌려 놓고 또 찍어요.": "Move or turn it a little and take another.", "시험해 볼 수 있어요. 10장 이상이면 더 정확해요.": "Enough to try. Ten or more are more accurate.", "정상 배우기를 눌러요. 더 찍을수록 정확해져요.": "Press Learn. The more you take, the more accurate it gets.",
     "한 장 찍을 때마다 제품을 조금씩 옮기거나 돌려요. 스페이스바로도 찍혀요.": "Move or turn the product a little between pictures. The space bar takes one too.",

@@ -42,7 +42,7 @@
   .verdict{display:flex;align-items:baseline;gap:14px;padding:14px 18px;flex-shrink:0;border-bottom:1px solid var(--line-soft)}
   .verdict b{font-size:clamp(28px,3.4vw,44px);font-weight:800;letter-spacing:-.03em;line-height:1.1}
   .verdict span{color:var(--ink2);font-size:13.5px}
-  .verdict.ok b{color:var(--ok)} .verdict.ng b{color:var(--warn)}
+  .verdict.ok b{color:var(--ok)} .verdict.ng b{color:var(--warn)} .verdict.wait b{color:var(--ink2)}
   .verdict .db{margin-left:auto;align-self:center}
   .look{flex:1;min-height:260px;display:grid;place-items:center;background:var(--stage);padding:14px;overflow:hidden}
   .look > img{max-width:100%;max-height:100%;border-radius:8px;display:block;min-height:0}
@@ -265,10 +265,10 @@ function show() {
   const item = seen[at], v = $("verdict");
   $("strip").innerHTML = seen.map((s, i) => s.live ? "" : `<button data-i="${i}" class="${s.ok ? "" : "ng"}${i === at ? " on" : ""}" title="${esc(s.name)}"><img alt="" src="${s.url}"><span>${T(s.ok ? "정상" : "불량")} ${s.score.toFixed(2)}</span></button>`).join("");
   if (item) {
-    v.hidden = false; v.className = `verdict ${item.ok ? "ok" : "ng"}`;
-    v.children[0].textContent = T(item.ok ? "정상" : "불량");
-    v.children[1].textContent = T`점수 ${item.score.toFixed(2)} (1을 넘으면 불량)` + (item.regions.length ? " · " + T`이상한 곳 ${item.regions.length}` : "") + ` · ${item.ms} ms`;
-    $("is-good").hidden = item.ok || !item.file;
+    v.hidden = false; v.className = `verdict ${item.moving ? "wait" : item.ok ? "ok" : "ng"}`;
+    v.children[0].textContent = T(item.moving ? "움직이는 중" : item.ok ? "정상" : "불량");
+    v.children[1].textContent = item.moving ? T("멈추면 판정해요") : T`점수 ${item.score.toFixed(2)} (1을 넘으면 불량)` + (item.regions.length ? " · " + T`이상한 곳 ${item.regions.length}` : "") + ` · ${item.ms} ms`;
+    $("is-good").hidden = item.ok || item.moving || !item.file;
     let img = $("look").querySelector(":scope > img");
     if (!img) { $("look").innerHTML = '<img alt="">'; img = $("look").firstElementChild; }
     img.src = item.url;
@@ -341,7 +341,7 @@ function poll() {
 
 function clearSeen() { seen.forEach((s) => URL.revokeObjectURL(s.url)); seen = []; at = -1; }
 async function check(blob, name, live = false) {
-  const r = await api(`/${now.id}/check`, { method: "POST", body: form([["image", [blob, name]], ["strict", $("strict").value]]) });
+  const r = await api(`/${now.id}/check`, { method: "POST", body: form([["image", [blob, name]], ["strict", $("strict").value], ["live", live]]) });
   return { ...r, name, live, file: blob, url: URL.createObjectURL(r.picture) };
 }
 async function checkAll(files) {
