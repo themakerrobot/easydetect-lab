@@ -9,6 +9,8 @@
 (() => {
   const EN = {
     // pictures, the start screen, the result
+    "모델 파일을 만들고 있어요": "Making the model files", "사진을 보며 배우고 있어요": "Learning from the pictures", "사진을 하나씩 보고 있어요": "Going through the pictures",
+    "개 찾음": "found",
     "라벨 고치기": "Fix the labels", "다시 학습하기": "Train again",
     "틀린 사진의 라벨을 고치거나 비슷한 사진을 더 넣은 뒤 다시 학습하면 더 잘 찾아요.": "Fix the labels of the wrong ones or add more pictures like them, then train again.",
     "(오른쪽)": "(right)",

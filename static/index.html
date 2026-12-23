@@ -280,6 +280,7 @@
     <div id="guide">
       <div class="start">
         <figure>
+          <div class="scene" id="scene">
           <img src="static/assets/start/chess.jpg" width="640" height="640" alt="체스판 사진에서 찾은 말마다 상자와 이름이 붙어 있어요">
           <svg viewBox="0 0 640 640" aria-hidden="true" data-no-i18n>
             <rect x="394" y="412" width="54" height="133" stroke="#ff5a5a"/>
@@ -299,6 +300,9 @@
             <g><rect x="358" y="119" width="159" height="32" fill="#3ecf8e"/><text x="366" y="142">black-queen</text></g>
             <g><rect x="142" y="358" width="146" height="32" fill="#c07cff"/><text x="150" y="381">white-pawn</text></g>
           </svg>
+          <i class="beam" aria-hidden="true"></i>
+          <div class="tally"><b class="num" id="scene-n">12</b><span>개 찾음</span></div>
+          </div>
           <figcaption>사진: <a href="https://huggingface.co/datasets/Francesco/chess-pieces-mjzgj" target="_blank" rel="noopener">Roboflow 100</a>, CC BY 4.0</figcaption>
         </figure>
         <div>
@@ -351,6 +355,7 @@
     <div id="detail" hidden>
       <div class="dim small" id="detail-sub"></div>
       <div class="result" id="result" hidden></div>
+      <div class="live" id="live" hidden><b class="num" id="live-pct"></b><span id="live-say"></span></div>
       <div class="track" id="detail-bar" style="margin-top:10px" hidden><div class="fill"></div></div>
       <div class="msg" id="detail-msg" role="status" aria-live="polite"></div>
       <details class="log" id="detail-log" hidden><summary>로그 끝부분</summary><pre></pre></details>
@@ -1406,6 +1411,9 @@ function render(job) {
   const live = ["running", "exporting"].includes(job.status);
   $("detail-bar").hidden = !live;
   $("detail-bar").firstElementChild.style.width = `${Math.round((job.progress || 0) * 100)}%`;
+  $("live").hidden = !live;
+  $("live-pct").textContent = `${Math.round((job.progress || 0) * 100)}%`;
+  $("live-say").textContent = T(job.status === "exporting" ? "모델 파일을 만들고 있어요" : train ? "사진을 보며 배우고 있어요" : "사진을 하나씩 보고 있어요");
 
   // only the buttons this job can use: a greyed row of eleven says nothing
   const show = {
@@ -1440,6 +1448,31 @@ function render(job) {
   loadPredictions(job);
 }
 
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+function countUp(el, v, ms = 1100) {
+  const from = performance.now();
+  const step = (now) => { const k = Math.min((now - from) / ms, 1); el.textContent = fmt(v * (1 - (1 - k) ** 3)); if (k < 1 && el.isConnected) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+// the start picture: a light passes over it and each piece is found as it goes by
+const SWEEP = 1700;
+const pieces = [...document.querySelectorAll("#scene svg > *")].map((el) => {
+  const r = el.tagName === "g" ? el.firstElementChild : el;
+  const at = (Number(r.getAttribute("x")) + (el.tagName === "g" ? 25 : Number(r.getAttribute("width")) / 2)) / 640 * SWEEP;
+  el.style.setProperty("--d", `${Math.round(at)}ms`);
+  return el.tagName === "g" ? null : at;
+}).filter((x) => x != null);
+function sweep() {
+  const scene = $("scene");
+  if (!calm.matches && !document.hidden && scene.offsetParent) {
+    scene.classList.remove("sweep"); void scene.offsetWidth; scene.classList.add("sweep");
+    const from = performance.now();
+    const count = (now) => { const n = pieces.filter((x) => x <= now - from).length; $("scene-n").textContent = n; if (n < pieces.length) requestAnimationFrame(count); };
+    requestAnimationFrame(count);
+  }
+}
+sweep(); setInterval(sweep, 8000);
+
 // how good the model came out, in plain words, over its number
 function renderResult(job, active) {
   const v = job.kind === "train" && !active ? job.best_map : null;
@@ -1449,10 +1482,15 @@ function renderResult(job, active) {
   const words = classify ? T`사진 100장 중 ${Math.floor(v * 100 + 1e-6)}장을 맞혀요`
     : v >= 0.6 ? T("아주 잘 찾아요") : v >= 0.4 ? T("잘 찾아요") : v >= 0.2 ? T("어느 정도 찾아요")
     : T("아직 많이 놓쳐요. 사진을 더 넣고 라벨을 붙여 봐요");
-  $("result").innerHTML = `<div class="num">${fmt(v)}</div><div class="say"><b>${esc(words)}</b>
-    <span class="track"><span class="fill" style="width:${Math.round(v * 100)}%"></span></span>
+  const level = v >= (classify ? 0.9 : 0.6) ? "high" : v >= (classify ? 0.6 : 0.2) ? "mid" : "low";
+  const fresh = $("result").dataset.job !== String(job.id);    // the ring fills once for each run opened
+  $("result").dataset.job = job.id;
+  $("result").className = `result ${level}${fresh ? " fill-in" : ""}`;
+  $("result").innerHTML = `<div class="ring" style="--v:${(v * 100).toFixed(1)}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/><circle class="arc" cx="50" cy="50" r="43" pathLength="100"/></svg><b class="num">${fmt(v)}</b></div>
+    <div class="say"><b>${esc(words)}</b>
     <span>${n ? T`학습에 안 쓴 사진 ${n}장으로 잰 ${metricOf(job)} 점수예요. 1에 가까울수록 정확해요.`
       : T`${metricOf(job)} 점수예요. 1에 가까울수록 정확해요.`}</span></div>`;
+  if (fresh && !calm.matches) countUp($("result").querySelector(".ring b"), v);
 }
 
 // what the run was set up with and, once over, how it went (run.json + summary.json)
