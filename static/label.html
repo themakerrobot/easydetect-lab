@@ -209,7 +209,9 @@ async function boot() {
   renderTask(); renderFolders(); renderClasses(); renderFiles();
   // open on a picture with boxes: exports often lead with background frames,
   // and an empty first page reads as labels that failed to load
-  const asked = /^#\d+$/.test(location.hash) ? Number(location.hash.slice(1)) : -1;   // from the dataset's pictures
+  // a picture asked for by its place in the list (the dataset's pictures) or its name (a report)
+  const asked = /^#\d+$/.test(location.hash) ? Number(location.hash.slice(1))
+    : location.hash.startsWith("#name=") ? dataset.files.findIndex((f) => f.name === decodeURIComponent(location.hash.slice(6))) : -1;
   const first = dataset.files[asked] ? asked : dataset.files.findIndex((f) => f.boxes > 0);
   await load(Math.max(first, 0));
   document.addEventListener("keydown", onKey);

@@ -315,6 +315,11 @@ document.addEventListener("keydown", (e) => {
 });
 addEventListener("langchange", () => { renderClasses(); renderFilter(); renderGrid(); });
 load().then(() => {                          // a picture picked among the dataset's: go to it
-  if (/^#\d+$/.test(location.hash)) document.querySelector(`#grid .tile[data-i="${location.hash.slice(1)}"]`)?.scrollIntoView({ block: "center" });
+  const at = location.hash.startsWith("#name=") ? dataset.files.findIndex((f) => f.name === decodeURIComponent(location.hash.slice(6)))
+    : /^#\d+$/.test(location.hash) ? Number(location.hash.slice(1)) : -1;
+  if (dataset.files[at]) {
+    picked.add(at); anchor = at; showPicked();
+    document.querySelector(`#grid .tile[data-i="${at}"]`)?.scrollIntoView({ block: "center" });
+  }
 }).catch((e) => notify(e.message, true, 0));
 </script>

@@ -411,6 +411,8 @@
         <div id="report-summary"></div>
         <label class="check hint" style="margin-top:12px"><input type="checkbox" id="report-missed"> <span id="report-missed-label">놓친 이미지만 보기</span></label>
         <div class="gallery" id="gallery"></div>
+        <div class="fix" id="report-fix" hidden><span>틀린 사진의 라벨을 고치거나 비슷한 사진을 더 넣은 뒤 다시 학습하면 더 잘 찾아요.</span>
+          <button class="db go" id="report-again" type="button">다시 학습하기</button></div>
       </div>
 
       <div class="sec2" id="info" hidden>
@@ -818,7 +820,7 @@ function renderDatasets(datasets) {
     const classify = d.task === "classify";
     return `
     <div class="card ds">
-      ${d.images ? `<button type="button" class="face" data-stats="${d.id}" data-face="${d.id}" title="${T("사진 보기")}" aria-label="${T("사진 보기")}: ${esc(d.name)}">${faces[d.id]?.html || ""}</button>` : ""}
+      ${d.images ? `<button type="button" class="face" data-stats="${d.id}" data-face="${d.id}" title="${T("사진 보기")}" aria-label="${T("사진 보기")}: ${esc(d.name)}"></button>` : ""}
       <div class="top"><span class="nm">${esc(d.name)}</span><span class="dim small">#${d.id}</span>
         ${d.task === "segment" ? `<span class="chip">${T("윤곽")}</span>` : d.task === "pose" ? `<span class="chip">${T("키포인트")}</span>` : d.task === "classify" ? `<span class="chip">${T("분류")}</span>` : ""}<span class="grow"></span>
         <details class="menu" data-id="${d.id}"><summary class="db sm" title="더 보기" aria-label="더 보기">⋯</summary>
@@ -887,21 +889,17 @@ function fillPictures(host, id, pictures, w) {
   });
 }
 
-// a dataset card's four pictures; kept, so a redraw of the list does not ask again
+// a dataset card's four pictures: which ones is asked once, drawn again with the list
 const faces = {};
 async function showFace(d) {
   const sig = `${d.images}/${d.labelled}/${d.task}`;
-  if (faces[d.id]?.sig === sig) return;
-  faces[d.id] = { sig, html: faces[d.id]?.html || "" };
+  if (faces[d.id]?.sig !== sig) faces[d.id] = { sig, asked: api(`/api/datasets/${d.id}/pictures?limit=4&spread=1`) };
   let r;
-  try { r = await api(`/api/datasets/${d.id}/pictures?limit=4&spread=1`); }
-  catch { delete faces[d.id]; return; }
+  try { r = await faces[d.id].asked; } catch { delete faces[d.id]; return; }
   const face = document.querySelector(`[data-face="${d.id}"]`);
-  if (!face) return;
+  if (!face || face.children.length || faces[d.id]?.sig !== sig) return;
   face.innerHTML = r.pictures.map((_, i) => `<span class="pic"><img alt="" data-p="${i}"></span>`).join("");
   fillPictures(face, d.id, r.pictures, 200);
-  await Promise.all([...face.querySelectorAll("img")].map((img) => img.decode().catch(() => {})));
-  if (faces[d.id]?.sig === sig) faces[d.id].html = face.innerHTML;
 }
 
 // the opened dataset's pictures, a page at a time; each opens on the label page
@@ -1544,6 +1542,14 @@ async function loadPredictions(job) {
   panel.hidden = !r.files.length;
 }
 
+// from a picture the model got wrong to its labels; then training on the same set again
+const fixLink = (job, im) => im.name && allDatasets.some((d) => d.id === job.dataset_id)
+  ? `<a class="tofix" href="label/${job.dataset_id}#name=${encodeURIComponent(im.name)}">${T("라벨 고치기")}</a>` : "";
+function showFix(job, wrong) {
+  $("report-fix").hidden = !wrong || !allDatasets.some((d) => d.id === job.dataset_id);
+  $("report-again").onclick = () => { show("train"); $("job-dataset").value = String(job.dataset_id); showTrainTask(); };
+}
+
 async function loadReport(job) {
   const panel = $("report");
   if (!job.artifacts.includes("report")) { panel.hidden = true; return; }
@@ -1565,8 +1571,9 @@ async function loadReport(job) {
     <div class="shot">
       <img src="/api/jobs/${job.id}/eval/${im.file}" loading="lazy" onclick="window.open(this.src)" alt="${esc(T`정답 ${im.truth}`)}">
       <div class="cap"><span>${T`정답 ${im.truth}`}</span>
-        <span class="${im.found < im.truth ? "miss" : ""}">${T`찾음 ${im.found}`}</span></div>
+        <span class="${im.found < im.truth ? "miss" : ""}">${T`찾음 ${im.found}`}</span></div>${fixLink(job, im)}
     </div>`).join("") || `<div class="empty">${T("놓친 이미지가 없어요")}</div>`;
+  showFix(job, r.images.some((im) => im.found !== im.truth));
   panel.hidden = false;
 }
 $("report-missed").onchange = () => { if (currentJob) loadReport(currentJob); };
@@ -1587,8 +1594,9 @@ function showClassReport(job, r, panel) {
     <div class="shot">
       <img src="/api/jobs/${job.id}/eval/${im.file}" loading="lazy" onclick="window.open(this.src)" alt="${esc(T`정답 ${im.truth}`)}">
       <div class="cap"><span>${esc(T`정답 ${im.truth}`)}</span>
-        <span class="${im.right ? "" : "miss"}">${esc(im.found)} ${fmt(im.confidence, 2)}</span></div>
+        <span class="${im.right ? "" : "miss"}">${esc(im.found)} ${fmt(im.confidence, 2)}</span></div>${fixLink(job, im)}
     </div>`).join("") || `<div class="empty">${T("틀린 사진이 없어요")}</div>`;
+  showFix(job, r.images.some((im) => !im.right));
   panel.hidden = false;
 }
 

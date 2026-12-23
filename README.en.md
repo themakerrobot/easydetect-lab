@@ -6,7 +6,9 @@ Make an object detector from your own pictures: add pictures → label → train
 test → export, all in the lab. On a classroom laptop's CPU, offline, 100–300
 pictures train in 10–15 minutes.
 
-![training](docs/lab-en.jpg)
+![datasets](docs/lab-en.jpg)
+
+<sub>Photos on the screen: Roboflow 100 (CC BY 4.0)</sub>
 
 ## Install
 

@@ -9,6 +9,8 @@
 (() => {
   const EN = {
     // pictures, the start screen, the result
+    "라벨 고치기": "Fix the labels", "다시 학습하기": "Train again",
+    "틀린 사진의 라벨을 고치거나 비슷한 사진을 더 넣은 뒤 다시 학습하면 더 잘 찾아요.": "Fix the labels of the wrong ones or add more pictures like them, then train again.",
     "(오른쪽)": "(right)",
     "라벨 붙이기": "Label it",
     "휴대폰으로 찍은 사진이나 영상이면 돼요.": "Photos or a video from your phone will do.",

@@ -265,6 +265,7 @@ def classify_layout(dataset: dict, out: Path) -> Path:
     if len(by_class) < 2:
         raise ValueError("클래스 두 개 이상에 사진이 있어야 분류를 배울 수 있어요")
     shutil.rmtree(out, ignore_errors=True)
+    named = {}
     for cls, images in by_class.items():
         ranked = sorted(images, key=lambda p: zlib.crc32(p.name.encode()))
         held = round(len(ranked) * CLASSIFY_VAL) if len(ranked) >= 5 else 0
@@ -277,7 +278,19 @@ def classify_layout(dataset: dict, out: Path) -> Path:
                 os.symlink(image.resolve(), target)
             except OSError:                 # Windows without the right: a copy
                 shutil.copy2(image, target)
+            named[target.relative_to(out).as_posix()] = _picture_name(dataset, image)
+    # which of the dataset's pictures each one is: the report leads back to it
+    (out / "pictures.json").write_text(json.dumps(named, ensure_ascii=False), encoding="utf-8")
     return out
+
+
+def _picture_name(dataset: dict, image: Path) -> str | None:
+    """A picture's name in its dataset's list, None when it is not in there."""
+    root = Path(dataset["images_dir"])
+    for path, folder in ((image, root), (image.resolve(), root.resolve())):
+        if path.is_relative_to(folder):
+            return path.relative_to(folder).as_posix()
+    return None
 
 
 def _class_folder(name: str) -> str:
@@ -728,6 +741,7 @@ class Worker(threading.Thread):
             cards.append(
                 {
                     "file": f"{i:04d}_{image_path.stem}.jpg",
+                    "name": _picture_name(dataset, Path(image_path)),
                     "truth": len(truth),
                     "found": len(predicted),
                 }
@@ -779,6 +793,8 @@ class Worker(threading.Thread):
         shutil.rmtree(out, ignore_errors=True)
         out.mkdir(parents=True)
         cards, right1, right5 = [], 0, 0
+        listed = data / "pictures.json"
+        named = json.loads(listed.read_text(encoding="utf-8")) if listed.exists() else {}
         per_class = {i: [0, 0] for i in range(len(names))}       # right, pictures
         for i, (path, c) in enumerate(items):
             if job_id in self.cancelled:
@@ -797,7 +813,9 @@ class Worker(threading.Thread):
                           max(2, int(6 * scale)))
             name = f"{i:04d}_{Path(path).stem}.jpg"
             imwrite(str(out / name), img)
+            of = named.get(Path(path).relative_to(data).as_posix())
             cards.append({"file": name, "truth": names[c], "found": r.name,
+                          "name": of or _picture_name(dataset, Path(path)),
                           "right": bool(right), "confidence": round(r.top1conf, 4)})
             self.db.update_job(job_id, progress=(i + 1) / max(len(items), 1))
         n = max(len(items), 1)

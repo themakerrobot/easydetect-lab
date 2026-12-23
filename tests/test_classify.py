@@ -159,6 +159,10 @@ def test_a_classifier_trains_scores_and_runs(studio, seed_classifier, monkeypatc
     assert ejob["status"] == "done", ejob["detail"]
     report = json.loads((run / "eval" / "report.json").read_text(encoding="utf-8"))
     assert report["task"] == "classify" and len(report["images"]) == 6
+    # each leads back to its picture in the dataset, whose class is the truth it was scored on
+    files = {f["name"]: f["cls"] for f in client.get(f"/api/datasets/{did}").json()["files"]}
+    names = client.get(f"/api/datasets/{did}").json()["classes"]
+    assert all(names[files[card["name"]]] == card["truth"] for card in report["images"])
     assert {c["name"] for c in report["per_class"]} == set(COLOURS)
 
     # one picture, as the page tries it, and a webcam frame
