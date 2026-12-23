@@ -63,6 +63,12 @@ Besides boxes: **outlines** (MobileSAM draws them, <kbd>S</kbd>) and **keypoints
 - A box dataset can switch to **classification** too; each picture keeps its largest box's class.
 - Training is 224 px and takes minutes; the score is top-1 (the share named right).
 
+**Inspect from good pictures** (**Inspect** at the top): give it pictures of good
+products only, and it tells the defects. No labels and no pictures of defects: about 30
+good ones, then **Learn what good is** (a minute or two on a CPU). Show it pictures or
+the webcam and it says good or defect and marks where; **Strictness** moves the limit.
+Take the good pictures from the same place and under the same light as in use.
+
 ## Good to know
 
 - No login. Opened to other PCs (`--host 0.0.0.0`), anyone on that network can use it.

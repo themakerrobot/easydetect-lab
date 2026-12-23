@@ -195,6 +195,7 @@ easydetect-lab/
   runs/job<id>/        weights/, openvino/, results.csv, summary.json
                        (inference jobs: images/, results.json, annotated.mp4)
   models/<name>/       models uploaded from outside
+  inspect/<id>/        a product's good pictures and what was learnt (best.npz)
 ```
 
 ## API
@@ -221,6 +222,12 @@ The pages are only clients of these, so a script can do anything the UI does:
 | `POST /api/datasets/{id}/classes/remove` | `{index, into?, dry_run?}` — delete a class, or merge it into `into`; every label file follows |
 | `POST /api/datasets/{id}/task` | `{task, keypoints?, skeleton?, dry_run?}` — boxes, outlines (`segment`) or keypoints (`pose`, `keypoints: [{name, was}]`); label files follow |
 | `POST /api/datasets/{id}/outline/{index}` | `{boxes}` — MobileSAM's outline for each box, as points |
+| `GET /api/inspect` · `POST /api/inspect` | the products to inspect; a new one (`name`) |
+| `GET`/`DELETE /api/inspect/{id}` | its good pictures, what was learnt, how far the learning is |
+| `POST /api/inspect/{id}/good` | multipart: `files` — pictures of good products |
+| `POST /api/inspect/{id}/learn` | `imgsz` (224, 448, 672) — learn them, in the background |
+| `POST /api/inspect/{id}/check` | multipart: `image`, optional `strict` (0.2–5) → marked JPEG, the answer as JSON in `X-Result` |
+| `GET /api/inspect/{id}/download` | the `.npz` that `easydetect.Inspector` opens |
 | `GET /api/models` | the registry, plus the names that download themselves |
 | `POST /api/models` | `{job_id, name, note}` — register a finished run |
 | `POST /api/models/upload` | multipart: `name`, `files` (a .pt or .onnx, or an IR's .xml + .bin together), `classes` |

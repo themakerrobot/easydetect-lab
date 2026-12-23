@@ -165,6 +165,12 @@ a.pic:hover{outline:2px solid var(--acc);outline-offset:1px}
 .start-steps span{font-size:13px;color:var(--ink2);line-height:1.55}
 .start-go{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
 .start-go .db{padding:9px 14px}
+.start-inspect{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:22px;padding:14px 16px;border-radius:12px;
+  background:var(--acc-soft);color:var(--acc-ink);text-decoration:none}
+.start-inspect b{display:block;font-size:14.5px}
+.start-inspect small{display:block;font-size:13px;color:var(--ink2);margin-top:2px}
+.start-inspect:hover b{text-decoration:underline}
+header nav a.navlink{display:inline-flex;align-items:center;text-decoration:none}
 .toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px}
 .kv{display:flex;gap:22px;flex-wrap:wrap}
 .kv div{font-size:11px;color:var(--ink3);font-weight:600}

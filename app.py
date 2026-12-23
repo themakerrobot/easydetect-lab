@@ -42,6 +42,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from db import Database
+from inspecting import Products
+from inspecting import router as inspect_router
 from labeling import (
     IMG_SUFFIXES,
     TASKS,
@@ -2020,6 +2022,11 @@ def _gpu() -> dict | None:
         return None
 
 
+@app.get("/inspect", response_class=HTMLResponse)
+def inspect_page() -> str:
+    return (ROOT / "static" / "inspect.html").read_text(encoding="utf-8")
+
+
 @app.exception_handler(HTTPException)
 def http_error(_request, exc: HTTPException):
     return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
@@ -2678,3 +2685,7 @@ def _artifacts(job: dict) -> list[str]:
     if (run_dir / "annotated.mp4").exists():
         found.append("video")
     return found
+
+
+app.include_router(inspect_router(Products(DATA / "inspect"), _decode_upload, _save_upload,
+                                  _unique, _thumbnail))

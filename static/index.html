@@ -15,6 +15,7 @@
     <button class="navlink" data-view="train">학습</button>
     <button class="navlink" data-view="infer">추론</button>
     <button class="navlink" data-view="models">모델 <span class="n num" id="n-models">0</span></button>
+    <a class="navlink" href="inspect" title="정상 사진으로 검사">검사</a>
   </nav>
   <span class="grow"></span>
   <div id="gpu-live" class="gpu" hidden></div>
@@ -317,6 +318,8 @@
             <span id="next-step" hidden></span>
             <button class="db" id="start-try" type="button" data-go="infer">학습 없이 먼저 써 보기</button>
           </div>
+          <a class="start-inspect" href="inspect"><span><b>불량만 가려내면 되나요?</b><small>정상 사진만 30장쯤 있으면 라벨 없이 바로 돼요.</small></span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
         </div>
       </div>
     </div>
@@ -434,6 +437,7 @@
           <button class="db on" data-code="python" aria-pressed="true">Python</button>
           <button class="db" data-code="cli">명령줄</button>
           <button class="db" data-code="elsewhere">다른 PC</button>
+          <button class="db" data-code="robot">로봇</button>
           <button class="db" data-code="hub">Hugging Face</button>
         </div>
         <div id="hub" hidden>
@@ -1794,6 +1798,21 @@ print(model("photo.jpg")[0].name)`,
   };
 }
 
+/* a detector's: going to what it finds, and the ROS 2 node */
+function robotSnippet(job, path) {
+  const name = Object.values(job.run?.names || {})[0] || "box";
+  return `from easydetect import Detector, Follower
+
+model = Detector(r"${path}")
+follow = Follower("${name}")              # ${T("따라갈 클래스")}
+for r in model.track(source=0, stream=True):
+    move = follow(r)                       # ${T("안 보이면 둘 다 0이에요")}
+    print(move.forward, move.turn)         # ${T("전진 0~1, 회전 -1(왼쪽)~1(오른쪽)")}
+
+# ${T("ROS 2 — 카메라 토픽에서 찾아 /cmd_vel로")}
+# easydetect ros model="${path}" image=/camera/image_raw follow=${name}`;
+}
+
 let codeTab = "python";
 function renderCode(job) {
   const files = job.files || {};
@@ -1820,7 +1839,10 @@ from easydetect import Detector
 model = Detector(r"job${job.id}-openvino/${ir}", device="AUTO")   # ${T('Intel NPU면 "NPU"')}${onnx ? `
 # ${T("ONNX zip이면")}: model = Detector(r"job${job.id}-onnx/${onnx}", backend="onnxruntime")` : ""}
 model.predict("photo.jpg", save=True)`,
+    robot: robotSnippet(job, path),
   };
+  document.querySelector('#code-tabs [data-code="robot"]').hidden = !snippets.robot;
+  if (codeTab !== "hub" && !snippets[codeTab]) codeTab = "python";
   press("#code-tabs button", (b) => b.dataset.code === codeTab);
   $("hub").hidden = codeTab !== "hub";
   if (codeTab === "hub") return renderHub(job);

@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>정상 사진으로 검사 — easydetect lab</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231F5F7A'/%3E%3Crect x='7' y='10' width='18' height='14' rx='2.5' fill='none' stroke='white' stroke-width='2.4'/%3E%3Crect x='7' y='6' width='10' height='5' rx='1.5' fill='white'/%3E%3Ccircle cx='16' cy='17' r='2.2' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="static/assets/fonts/pretendard.css">
+<link rel="stylesheet" href="static/css/themaker-ui.css">
+<link rel="stylesheet" href="static/css/app.css">
+<style>
+  @media (min-width:901px){.insp-side{width:340px}}
+  .insp{display:flex;flex-direction:column;min-height:0}
+  .goods{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:10px;max-height:212px;overflow:auto}
+  .goods div{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--panel2)}
+  .goods img{width:100%;height:100%;object-fit:cover;display:block}
+  .goods button{position:absolute;right:3px;top:3px;width:20px;height:20px;border:0;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;
+    font-size:12px;line-height:1;cursor:pointer;opacity:0;padding:0}
+  .goods div:hover button,.goods button:focus-visible{opacity:1}
+  @media (hover:none){.goods button{opacity:1}}
+  .meter{height:10px;border-radius:5px;background:var(--line-soft);overflow:hidden;margin-top:10px}
+  .meter i{display:block;height:100%;width:0;background:var(--acc);border-radius:5px;transition:width .3s}
+  .cam{margin-top:8px;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:4/3}
+  .cam video{width:100%;height:100%;object-fit:cover;display:block}
+  .shoot{user-select:none;touch-action:none;margin-top:8px}
+  .shoot.on{background:#B4451C;color:#fff;border-color:#B4451C}
+  .verdict{display:flex;align-items:baseline;gap:14px;padding:14px 18px;flex-shrink:0;border-bottom:1px solid var(--line-soft)}
+  .verdict b{font-size:clamp(28px,3.4vw,44px);font-weight:800;letter-spacing:-.03em;line-height:1.1}
+  .verdict span{color:var(--ink2);font-size:13.5px}
+  .verdict.ok b{color:var(--ok)} .verdict.ng b{color:var(--warn)}
+  .verdict .db{margin-left:auto;align-self:center}
+  .look{flex:1;min-height:260px;display:grid;place-items:center;background:var(--stage);padding:14px;overflow:hidden}
+  .look > img{max-width:100%;max-height:100%;border-radius:8px;display:block;min-height:0}
+  .look .dropzone{width:min(520px,100%);padding:44px 20px;background:var(--panel)}
+  .look .dropzone b{font-size:15px}
+  .strip{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;border-top:1px solid var(--line-soft);flex-shrink:0}
+  .strip:empty{display:none}
+  .strip button{position:relative;flex:none;width:84px;height:84px;border-radius:10px;overflow:hidden;border:3px solid var(--ok);padding:0;background:var(--panel2);cursor:pointer}
+  .strip button.ng{border-color:var(--warn)}
+  .strip button.on{outline:3px solid var(--acc);outline-offset:1px}
+  .strip img{width:100%;height:100%;object-fit:cover;display:block}
+  .strip span{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.66);color:#fff;font-size:11.5px;font-weight:700;padding:2px 0}
+  .how{max-width:560px;padding:10px}
+  .how h2{margin:0 0 18px;font-size:clamp(24px,2.4vw,34px);font-weight:800;letter-spacing:-.03em;line-height:1.25;color:var(--ink);text-wrap:balance}
+  @media (max-width:900px){.look{min-height:300px}.verdict{flex-wrap:wrap}}
+</style>
+
+<header class="label-head">
+  <a class="hbtn" href="./" title="처음으로" aria-label="처음으로"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="currentColor"/><rect x="7" y="10" width="18" height="14" rx="2.5" fill="none" stroke="white" stroke-width="2.4"/><rect x="7" y="6" width="10" height="5" rx="1.5" fill="white"/><circle cx="16" cy="17" r="2.2" fill="white"/></svg><span class="brand">easydetect</span></h1>
+  <span class="crumb">정상 사진으로 검사</span>
+  <span class="grow"></span>
+  <button class="lang-toggle" id="langToggle" type="button" data-no-i18n title="한국어 / English">EN</button>
+</header>
+
+<main class="mk-main label-main">
+  <section class="pan pan-side insp-side">
+    <div class="ph">제품</div>
+    <div class="pb">
+      <div class="row" style="flex-wrap:nowrap">
+        <select class="inp" id="product" aria-label="제품" style="flex:1;min-width:0"></select>
+        <button class="db" id="new">새 제품</button>
+        <button class="db danger" id="remove" disabled>삭제</button>
+      </div>
+
+      <div class="sec2"><div class="st">1. 정상 사진 넣기 <span class="grow"></span><span class="hint num" id="count" style="margin:0"></span></div>
+        <label class="dropzone compact"><input id="good-in" type="file" accept="image/*" multiple>
+          <b data-drop>정상 제품 사진 고르기</b><span>30장쯤, 검사할 때와 같은 자리에서 찍어요</span></label>
+        <div class="row" style="margin-top:8px"><button class="db" id="shoot-on">웹캠으로 찍기</button></div>
+        <div class="cam" id="shoot-cam" hidden><video id="shoot-video" autoplay playsinline muted></video></div>
+        <button class="db go block shoot" id="shoot" hidden>누르고 있는 동안 찍기</button>
+        <div class="goods" id="goods"></div>
+      </div>
+
+      <div class="sec2"><div class="st">2. 정상 배우기</div>
+        <div class="row seg full" id="sizes">
+          <button class="db" data-size="224" aria-pressed="false">빠르게</button>
+          <button class="db on" data-size="448" aria-pressed="true">보통</button>
+          <button class="db" data-size="672" aria-pressed="false">꼼꼼하게</button>
+        </div>
+        <div class="hint" id="size-hint"></div>
+        <button class="db go block" id="learn" style="margin-top:10px" disabled>정상 배우기</button>
+        <div class="meter" id="meter" hidden><i></i></div>
+        <div class="msg" id="learn-msg" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="sec2" id="use" hidden><div class="st">다른 곳에서 쓰기</div>
+        <a class="db" id="download" download>검사 파일 받기 (.npz)</a>
+        <div class="code" style="margin-top:8px"><button class="db copy" id="copy">복사</button><pre id="code"></pre></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pan pan-wide insp">
+    <div class="ph tools">
+      <span>3. 검사하기</span><span class="grow"></span>
+      <label class="db sm" id="pick" hidden>사진 고르기<input id="check-in" type="file" accept="image/*" multiple hidden></label>
+      <button class="db sm" id="live" disabled>웹캠으로 검사</button>
+      <span class="range" style="width:210px"><label for="strict" class="small dim">엄격함</label>
+        <input id="strict" type="range" min="0.6" max="1.6" step="0.05" value="1" disabled><output id="strict-out">1.00</output></span>
+    </div>
+    <div class="verdict" id="verdict" hidden><b></b><span></span><button class="db sm" id="is-good" hidden>이건 정상이에요</button></div>
+    <div class="look" id="look"></div>
+    <div class="strip" id="strip"></div>
+  </section>
+</main>
+<video id="live-video" autoplay playsinline muted hidden></video>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="static/js/i18n.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const SPEED = { 224: "큰 불량을 빨리 봐요. 라즈베리파이나 웹캠에 알맞아요.", 448: "대부분의 제품에 알맞아요.", 672: "아주 작은 흠집까지 봐요. 한 장에 몇 배 더 걸려요." };
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
+let products = [], now = null, size = 448, seen = [], at = -1, toastTimer = null, polling = null;
+let shootStream = null, liveStream = null, shooting = null, shots = [];
+
+function notify(text, error = false, ms = 2800) {
+  const t = $("toast"); t.textContent = text;
+  t.style.background = error ? "#B4451C" : ""; t.style.color = error ? "#fff" : "";
+  t.classList.add("on"); clearTimeout(toastTimer);
+  if (ms) toastTimer = setTimeout(() => t.classList.remove("on"), ms);
+}
+const api = async (path, options) => {
+  const res = await fetch("api/inspect" + path, options);
+  if (res.headers.get("X-Result")) return { ...JSON.parse(res.headers.get("X-Result")), picture: await res.blob() };
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || body.detail || res.status);
+  return body;
+};
+const form = (fields) => { const f = new FormData(); for (const [k, v] of fields) Array.isArray(v) ? f.append(k, ...v) : f.append(k, v); return f; };
+
+async function load(id = now?.id ?? Number(store.get("inspect"))) {
+  products = await api("");
+  const keep = products.find((p) => p.id === id) || products[products.length - 1];
+  now = keep ? await api(`/${keep.id}`) : null;
+  if (now) store.set("inspect", now.id);
+  render();
+}
+
+function render() {
+  $("product").innerHTML = products.length ? products.map((p) => `<option value="${p.id}" data-no-i18n>${esc(p.name)}</option>`).join("") : `<option>${T("아직 없어요")}</option>`;
+  if (now) $("product").value = now.id;
+  $("product").disabled = !products.length; $("remove").disabled = !now;
+  const n = now?.good || 0, busy = now?.learning && now.learning.total;
+  $("count").textContent = n ? T`${n}장` : "";
+  $("goods").innerHTML = (now?.files || []).slice().reverse().map((f) => `<div><img loading="lazy" alt="" src="api/inspect/${now.id}/good/${encodeURIComponent(f)}">
+    <button data-file="${esc(f)}" title="${T("빼기")}" aria-label="${T("빼기")}">×</button></div>`).join("");
+  $("size-hint").textContent = T(SPEED[size]);
+  $("learn").disabled = n < 5 || !!busy;
+  $("learn").textContent = T(now?.learnt ? "다시 배우기" : "정상 배우기");
+  $("meter").hidden = !busy;
+  if (busy) $("meter").firstElementChild.style.width = `${Math.round(100 * now.learning.done / now.learning.total)}%`;
+  const m = $("learn-msg"); m.className = "msg";
+  if (busy) m.textContent = now.learning.done < now.learning.total ? T`정상 사진을 보고 있어요 (${now.learning.done}/${now.learning.total})` : T("기준을 정하고 있어요");
+  else if (now?.learning?.error) { m.className = "msg err"; m.textContent = now.learning.error; }
+  else if (now?.learnt?.stale) m.textContent = T("사진이 바뀌었어요. 다시 배우면 반영돼요.");
+  else if (now?.learnt) { m.className = "msg ok"; m.textContent = T`정상 사진 ${now.learnt.pictures}장을 배웠어요 (${Math.round(now.learnt.seconds)}초)`; }
+  else m.textContent = n && n < 5 ? T("5장은 있어야 배울 수 있어요") : n >= 5 && n < 30 ? T("이대로도 되지만 30장쯤이면 더 정확해요") : "";
+  const ready = !!now?.learnt;
+  $("pick").hidden = !ready || !seen.length; $("live").disabled = !ready; $("strict").disabled = !ready;
+  $("use").hidden = !ready;
+  if (ready) {
+    $("download").href = `api/inspect/${now.id}/download`;
+    $("code").textContent = `from easydetect import Inspector\n\ncheck = Inspector("${now.name}.npz")\nfor r in check(0, stream=True):   # ${T("웹캠")}\n    print(r.ok, r.score)`;
+  }
+  show();
+}
+
+/* what the wide panel shows: a result, a place to drop pictures, or how it works */
+function show() {
+  const item = seen[at], v = $("verdict");
+  $("strip").innerHTML = seen.map((s, i) => s.live ? "" : `<button data-i="${i}" class="${s.ok ? "" : "ng"}${i === at ? " on" : ""}" title="${esc(s.name)}"><img alt="" src="${s.url}"><span>${T(s.ok ? "정상" : "불량")} ${s.score.toFixed(2)}</span></button>`).join("");
+  if (item) {
+    v.hidden = false; v.className = `verdict ${item.ok ? "ok" : "ng"}`;
+    v.children[0].textContent = T(item.ok ? "정상" : "불량");
+    v.children[1].textContent = T`점수 ${item.score.toFixed(2)} (1을 넘으면 불량)` + (item.regions.length ? " · " + T`이상한 곳 ${item.regions.length}` : "") + ` · ${item.ms} ms`;
+    $("is-good").hidden = item.ok || item.live || !item.file;
+    let img = $("look").querySelector(":scope > img");
+    if (!img) { $("look").innerHTML = '<img alt="">'; img = $("look").firstElementChild; }
+    img.src = item.url;
+    return;
+  }
+  v.hidden = true;
+  if (now?.learnt) {
+    $("look").innerHTML = `<label class="dropzone" for="check-in"><b>${T("검사할 사진을 끌어다 놓거나 눌러요")}</b><span>${T("정상인지 불량인지, 어디가 이상한지 보여 줘요")}</span></label>`;
+  } else {
+    $("look").innerHTML = `<div class="how"><h2>${T("정상 사진만으로 불량을 찾아요")}</h2><ol class="start-steps">
+      <li><b>${T("정상 사진 넣기")}</b><span>${T("불량 사진도, 상자 그리기도 필요 없어요.")}</span></li>
+      <li><b>${T("정상 배우기")}</b><span>${T("정상 제품이 어떻게 생겼는지 기억해요. GPU 없이 1~2분이면 돼요.")}</span></li>
+      <li><b>${T("검사하기")}</b><span>${T("기억과 다른 곳이 있으면 불량이라고 하고, 그 자리를 표시해요.")}</span></li></ol></div>`;
+  }
+}
+
+async function ensure() {
+  if (now) return;
+  const made = await api("", { method: "POST", body: form([["name", T("내 제품")]]) });
+  await load(made.id);
+}
+async function addGood(files) {                      // [[blob, name], …]
+  await ensure();
+  for (let k = 0; k < files.length; k += 20)
+    await api(`/${now.id}/good`, { method: "POST", body: form(files.slice(k, k + 20).map((f) => ["files", f])) });
+  await load();
+}
+$("good-in").onchange = async (e) => {
+  const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
+  notify(T`${files.length}장 올리는 중…`, false, 0);
+  try { await addGood(files.map((f) => [f, f.name])); notify(T`${files.length}장 넣었어요`); } catch (err) { notify(err.message, true); }
+};
+$("goods").onclick = async (e) => {
+  const b = e.target.closest("[data-file]"); if (!b) return;
+  try { await api(`/${now.id}/good/${encodeURIComponent(b.dataset.file)}`, { method: "DELETE" }); await load(); } catch (err) { notify(err.message, true); }
+};
+$("product").onchange = async (e) => { stopLive(); clearSeen(); await load(Number(e.target.value)); poll(); };
+$("new").onclick = async () => {
+  const name = prompt(T("제품 이름")); if (name === null) return;
+  try { const made = await api("", { method: "POST", body: form([["name", name]]) }); stopLive(); clearSeen(); await load(made.id); } catch (e) { notify(e.message, true); }
+};
+$("remove").onclick = async () => {
+  if (!now || !confirm(T`"${now.name}"의 정상 사진과 배운 것을 지워요. 되돌릴 수 없어요.`)) return;
+  try { await api(`/${now.id}`, { method: "DELETE" }); stopLive(); clearSeen(); now = null; await load(); } catch (e) { notify(e.message, true); }
+};
+$("sizes").onclick = (e) => {
+  const b = e.target.closest("[data-size]"); if (!b) return;
+  size = Number(b.dataset.size);
+  document.querySelectorAll("#sizes .db").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
+  $("size-hint").textContent = T(SPEED[size]);
+};
+$("learn").onclick = async () => {
+  try { now = { ...now, ...await api(`/${now.id}/learn`, { method: "POST", body: form([["imgsz", size]]) }) }; stopLive(); render(); poll(); }
+  catch (e) { notify(e.message, true, 6000); }
+};
+function poll() {
+  clearTimeout(polling);
+  if (!now?.learning?.total) return;
+  polling = setTimeout(async () => {
+    const id = now.id;
+    try { const next = await api(`/${id}`); if (now?.id !== id) return; now = next; } catch { /* asked again */ }
+    if (!now.learning && now.learnt) { clearSeen(); notify(T("다 배웠어요. 이제 검사해 봐요")); }
+    render(); poll();
+  }, 500);
+}
+
+function clearSeen() { seen.forEach((s) => URL.revokeObjectURL(s.url)); seen = []; at = -1; }
+async function check(blob, name, live = false) {
+  const r = await api(`/${now.id}/check`, { method: "POST", body: form([["image", [blob, name]], ["strict", $("strict").value]]) });
+  return { ...r, name, live, file: live ? null : blob, url: URL.createObjectURL(r.picture) };
+}
+async function checkAll(files) {
+  if (!now?.learnt) { notify(T("먼저 정상 사진을 배우게 해 주세요"), true); return; }
+  stopLive();
+  for (const f of files) {
+    try { seen.push(await check(f, f.name)); at = seen.length - 1; render(); } catch (e) { notify(`${f.name}: ${e.message}`, true); }
+  }
+  if (seen.length > 200) seen.splice(0, seen.length - 200).forEach((s) => URL.revokeObjectURL(s.url)), at = seen.length - 1;
+}
+$("check-in").onchange = (e) => { const files = [...e.target.files]; e.target.value = ""; checkAll(files); };
+$("strip").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) { at = Number(b.dataset.i); show(); } };
+$("strict").oninput = () => { $("strict-out").textContent = Number($("strict").value).toFixed(2); };
+$("strict").onchange = async () => {                 // the pictures already looked at, again
+  if (liveStream || !seen.length) return;
+  const old = seen;
+  try { const next = []; for (const s of old) next.push(await check(s.file, s.name)); seen = next; old.forEach((s) => URL.revokeObjectURL(s.url)); show(); }
+  catch (e) { notify(e.message, true); }
+};
+$("is-good").onclick = async () => {
+  const item = seen[at]; if (!item?.file) return;
+  try { await addGood([[item.file, item.name]]); notify(T("정상 사진에 넣었어요. 다시 배우면 반영돼요"), false, 4000); } catch (e) { notify(e.message, true); }
+};
+
+/* pictures dropped anywhere: on the left they are good ones, on the right they are looked at */
+document.querySelectorAll(".pan").forEach((pan, right) => {
+  pan.addEventListener("dragover", (e) => { e.preventDefault(); });
+  pan.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith("image/")); if (!files.length) return;
+    if (right) { checkAll(files); return; }
+    try { notify(T`${files.length}장 올리는 중…`, false, 0); await addGood(files.map((f) => [f, f.name])); notify(T`${files.length}장 넣었어요`); } catch (err) { notify(err.message, true); }
+  });
+});
+
+/* the webcam: for good pictures, and for looking at things live */
+async function camera(video) {
+  if (!navigator.mediaDevices) throw new Error(T("이 주소에서는 카메라를 쓸 수 없어요. localhost나 https로 열어 주세요"));
+  const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: "environment" } });
+  video.srcObject = s; await video.play(); return s;
+}
+const grab = (video) => new Promise((done) => {
+  const c = document.createElement("canvas"); c.width = video.videoWidth; c.height = video.videoHeight;
+  c.getContext("2d").drawImage(video, 0, 0); c.toBlob(done, "image/jpeg", 0.92);
+});
+$("shoot-on").onclick = async () => {
+  if (shootStream) {
+    shootStream.getTracks().forEach((t) => t.stop()); shootStream = null;
+    $("shoot-cam").hidden = $("shoot").hidden = true; $("shoot-on").textContent = T("웹캠으로 찍기"); return;
+  }
+  stopLive();
+  try { $("shoot-cam").hidden = false; shootStream = await camera($("shoot-video")); $("shoot").hidden = false; $("shoot-on").textContent = T("웹캠 끄기"); }
+  catch (e) { $("shoot-cam").hidden = true; notify(T("웹캠을 열지 못했어요: ") + (e.message || e.name), true); }
+};
+async function snap() {
+  if (!$("shoot-video").videoWidth) return;
+  const blob = await grab($("shoot-video"));
+  shots.push([blob, `cam_${Date.now()}_${shots.length}.jpg`]); $("shoot").textContent = T`${shots.length}장 찍었어요`;
+}
+$("shoot").addEventListener("pointerdown", (e) => {
+  e.preventDefault(); if (shooting) return;
+  shots = []; $("shoot").classList.add("on"); snap(); shooting = setInterval(snap, 400);
+});
+["pointerup", "pointerleave", "pointercancel"].forEach((t) => $("shoot").addEventListener(t, async () => {
+  if (!shooting) return;
+  clearInterval(shooting); shooting = null; $("shoot").classList.remove("on");
+  await new Promise((r) => setTimeout(r, 200));
+  $("shoot").textContent = T("누르고 있는 동안 찍기");
+  const taken = shots; shots = [];
+  if (taken.length) try { await addGood(taken); notify(T`${taken.length}장 넣었어요`); } catch (e) { notify(e.message, true); }
+}));
+function stopLive() {
+  if (!liveStream) return;
+  liveStream.getTracks().forEach((t) => t.stop()); liveStream = null;
+  $("live").textContent = T("웹캠으로 검사"); $("live").classList.remove("on");
+  seen = seen.filter((s) => !s.live); at = seen.length - 1; show();
+}
+$("live").onclick = async () => {
+  if (liveStream) { stopLive(); return; }
+  if (shootStream) $("shoot-on").click();
+  try { liveStream = await camera($("live-video")); } catch (e) { notify(T("웹캠을 열지 못했어요: ") + (e.message || e.name), true); return; }
+  $("live").textContent = T("웹캠 끄기"); $("live").classList.add("on");
+  while (liveStream) {
+    try {
+      const r = await check(await grab($("live-video")), "cam.jpg", true);
+      if (!liveStream) break;
+      const last = seen.findIndex((s) => s.live);
+      if (last >= 0) { URL.revokeObjectURL(seen[last].url); seen[last] = r; at = last; } else { seen.push(r); at = seen.length - 1; }
+      show();
+    } catch (e) { notify(e.message, true); stopLive(); }
+  }
+};
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("code").textContent); notify(T("복사했어요")); }
+  catch { const r = document.createRange(); r.selectNodeContents($("code")); getSelection().removeAllRanges(); getSelection().addRange(r); }
+};
+addEventListener("langchange", render);
+load().then(poll).catch((e) => notify(e.message, true, 0));
+</script>

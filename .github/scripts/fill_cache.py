@@ -21,6 +21,8 @@ for variant in ("n", "s"):
 d.download_segmenter()            # outlines (MobileSAM's decoder)
 d.download_sam_decoder()          # training on outlines
 d.download_pose("s")              # keypoints
+if hasattr(d, "patch_network"):   # inspection from good pictures (easydetect 0.8.11)
+    d.patch_network()
 root = d.cache_dir()
 for f in sorted(root.rglob("*")):
     if f.is_file():

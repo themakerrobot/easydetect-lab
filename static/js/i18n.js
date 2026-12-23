@@ -8,6 +8,35 @@
 // Anything without an entry stays Korean rather than breaking.
 (() => {
   const EN = {
+    // the robot tab
+    "로봇": "Robot", "따라갈 클래스": "the class to follow", "안 보이면 둘 다 0이에요": "both 0 when it is not seen", "전진 0~1, 회전 -1(왼쪽)~1(오른쪽)": "forward 0 to 1, turn -1 (left) to 1 (right)",
+    "ROS 2 — 카메라 토픽에서 찾아 /cmd_vel로": "ROS 2: from the camera's topic to /cmd_vel",
+    // inspection from good pictures only (/inspect)
+    "빼기": "Remove", "웹캠 끄기": "Turn the webcam off", "검사": "Inspect", "불량만 가려내면 되나요?": "Only need to catch defects?", "정상 사진만 30장쯤 있으면 라벨 없이 바로 돼요.": "About 30 pictures of good products, and no labels.", "정상 사진으로 검사하기": "Inspect from good pictures",
+    "정상 사진으로 검사": "Inspect from good pictures", "정상 사진으로 검사 — easydetect lab": "Inspect — easydetect lab",
+    "처음으로": "Back to the lab", "제품": "Product", "새 제품": "New product", "제품 이름": "Name of the product", "내 제품": "My product", "아직 없어요": "None yet",
+    "1. 정상 사진 넣기": "1. Add good pictures", "정상 제품 사진 고르기": "Choose pictures of good products",
+    "30장쯤, 검사할 때와 같은 자리에서 찍어요": "About 30, taken where you will inspect", "웹캠으로 찍기": "Take them with the webcam",
+    "2. 정상 배우기": "2. Learn what good is", "보통": "Normal", "꼼꼼하게": "Thorough", "정상 배우기": "Learn what good is", "다시 배우기": "Learn again",
+    "큰 불량을 빨리 봐요. 라즈베리파이나 웹캠에 알맞아요.": "Finds large defects quickly. For a Raspberry Pi or a webcam.",
+    "대부분의 제품에 알맞아요.": "Right for most products.",
+    "아주 작은 흠집까지 봐요. 한 장에 몇 배 더 걸려요.": "Finds very small flaws. Takes several times longer a picture.",
+    "정상 사진을 보고 있어요 ({0}/{1})": "Looking at the good pictures ({0}/{1})", "기준을 정하고 있어요": "Setting the limit",
+    "사진이 바뀌었어요. 다시 배우면 반영돼요.": "The pictures changed. Learn again to use them.",
+    "정상 사진 {0}장을 배웠어요 ({1}초)": "Learnt {0} good pictures ({1} s)",
+    "5장은 있어야 배울 수 있어요": "At least 5 are needed", "이대로도 되지만 30장쯤이면 더 정확해요": "Enough to try; about 30 is more accurate",
+    "3. 검사하기": "3. Inspect", "검사하기": "Inspect", "웹캠으로 검사": "Inspect with the webcam", "엄격함": "Strictness",
+    "정상": "Good", "불량": "Defect", "점수 {0} (1을 넘으면 불량)": "Score {0} (over 1 is a defect)", "이상한 곳 {0}": "odd spots: {0}",
+    "이건 정상이에요": "This one is good", "정상 사진에 넣었어요. 다시 배우면 반영돼요": "Added to the good pictures. Learn again to use it",
+    "검사할 사진을 끌어다 놓거나 눌러요": "Drop pictures to inspect, or click", "정상인지 불량인지, 어디가 이상한지 보여 줘요": "Shows good or defect, and where it is odd",
+    "정상 사진만으로 불량을 찾아요": "Find defects from good pictures alone", "정상 사진 넣기": "Add good pictures",
+    "불량 사진도, 상자 그리기도 필요 없어요.": "No pictures of defects, no boxes to draw.",
+    "정상 제품이 어떻게 생겼는지 기억해요. GPU 없이 1~2분이면 돼요.": "It remembers what a good product looks like. A minute or two, no GPU.",
+    "기억과 다른 곳이 있으면 불량이라고 하고, 그 자리를 표시해요.": "What looks unlike them is a defect, and it shows where.",
+    "다 배웠어요. 이제 검사해 봐요": "Done. Now inspect something", "먼저 정상 사진을 배우게 해 주세요": "Let it learn the good pictures first",
+    "\"{0}\"의 정상 사진과 배운 것을 지워요. 되돌릴 수 없어요.": "Delete \"{0}\", its good pictures and what was learnt? This cannot be undone.",
+    "{0}장 넣었어요": "{0} added", "{0}장 찍었어요": "{0} taken", "다른 곳에서 쓰기": "Use it elsewhere", "검사 파일 받기 (.npz)": "Download the inspector (.npz)",
+    "이 주소에서는 카메라를 쓸 수 없어요. localhost나 https로 열어 주세요": "The camera needs localhost or https",
     // pictures, the start screen, the result
     "모델 파일을 만들고 있어요": "Making the model files", "사진을 보며 배우고 있어요": "Learning from the pictures", "사진을 하나씩 보고 있어요": "Going through the pictures",
     "개 찾음": "found",
