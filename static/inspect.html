@@ -90,7 +90,7 @@
 
       <div class="sec2"><div class="st">1. 정상 사진 넣기 <span class="grow"></span><span class="hint num" id="count" style="margin:0"></span></div>
         <label class="dropzone compact"><input id="good-in" type="file" accept="image/*" multiple>
-          <b data-drop>정상 제품 사진 고르기</b><span>30장쯤, 검사할 때와 같은 자리에서 찍어요</span></label>
+          <b data-drop>정상 제품 사진 고르기</b><span>10장부터 되고 많을수록 정확해요. 검사할 때와 같은 자리에서 찍어요</span></label>
         <div class="row" style="margin-top:8px"><button class="db" id="shoot-on">웹캠으로 찍기</button></div>
         <div class="goods" id="goods"></div>
       </div>
@@ -246,7 +246,7 @@ function say() {
   const n = (now?.good || 0) + onWay, busy = now?.learning?.total, [w, h] = pictured();
   $("tip").firstElementChild.textContent = busy ? T("정상 제품을 익히는 중이에요. 그대로 두세요.") : same ? T("방금과 거의 같은 장면이에요. 제품을 조금 옮긴 뒤 찍어요.")
     : !shootStream ? T("제품만 들어오게 끌어서 틀을 정해요. 틀 안쪽만 배우고 검사해요.")
-    : T(!n ? "점선 안에 정상 제품을 놓고 셔터를 눌러요." : n < 5 ? "조금 옮기거나 돌려 놓고 또 찍어요." : n < ENOUGH ? "이제 배울 수 있어요. 10장을 채우면 더 정확해요." : "충분해요. 정상 배우기를 눌러요.");
+    : T(!n ? "점선 안에 정상 제품을 놓고 셔터를 눌러요." : n < 5 ? "조금 옮기거나 돌려 놓고 또 찍어요." : n < ENOUGH ? "시험해 볼 수 있어요. 10장 이상이면 더 정확해요." : "정상 배우기를 눌러요. 더 찍을수록 정확해져요.");
   $("tip").classList.toggle("warn", same && !busy);
   $("shapes").hidden = !!busy;
   const step = busy ? 2 : shootStream || framing || !now?.learnt ? 1 : 3;
@@ -268,7 +268,7 @@ function show() {
     v.hidden = false; v.className = `verdict ${item.ok ? "ok" : "ng"}`;
     v.children[0].textContent = T(item.ok ? "정상" : "불량");
     v.children[1].textContent = T`점수 ${item.score.toFixed(2)} (1을 넘으면 불량)` + (item.regions.length ? " · " + T`이상한 곳 ${item.regions.length}` : "") + ` · ${item.ms} ms`;
-    $("is-good").hidden = item.ok || item.live || !item.file;
+    $("is-good").hidden = item.ok || !item.file;
     let img = $("look").querySelector(":scope > img");
     if (!img) { $("look").innerHTML = '<img alt="">'; img = $("look").firstElementChild; }
     img.src = item.url;
@@ -342,7 +342,7 @@ function poll() {
 function clearSeen() { seen.forEach((s) => URL.revokeObjectURL(s.url)); seen = []; at = -1; }
 async function check(blob, name, live = false) {
   const r = await api(`/${now.id}/check`, { method: "POST", body: form([["image", [blob, name]], ["strict", $("strict").value]]) });
-  return { ...r, name, live, file: live ? null : blob, url: URL.createObjectURL(r.picture) };
+  return { ...r, name, live, file: blob, url: URL.createObjectURL(r.picture) };
 }
 async function checkAll(files) {
   if (!now?.learnt) { notify(T("먼저 정상 사진을 배우게 해 주세요"), true); return; }
@@ -363,7 +363,10 @@ $("strict").onchange = async () => {                 // the pictures already loo
 };
 $("is-good").onclick = async () => {
   const item = seen[at]; if (!item?.file) return;
-  try { await addGood([[item.file, item.name]]); notify(T("정상 사진에 넣었어요. 다시 배우면 반영돼요"), false, 4000); } catch (e) { notify(e.message, true); }
+  try {
+    const live = item.live; stopLive(); await addGood([[item.file, live ? `cam_${Date.now()}.jpg` : item.name]]);
+    notify(T("정상 사진에 넣고 다시 배워요"), false, 4000); await $("learn").onclick(); fromCam = live;
+  } catch (e) { notify(e.message, true); }
 };
 
 /* pictures dropped anywhere: on the left they are good ones, on the right they are looked at */
