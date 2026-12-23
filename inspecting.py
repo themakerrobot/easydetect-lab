@@ -86,7 +86,7 @@ class Products:
 
     # ---- learning
 
-    def learn(self, product: int, imgsz: int) -> None:
+    def learn(self, product: int, imgsz: int, area: list[float] | None = None) -> None:
         pictures = self.pictures(product)
         if len(pictures) < LEAST:
             raise HTTPException(400, f"정상 사진이 {LEAST}장은 있어야 해요 "
@@ -97,16 +97,19 @@ class Products:
         if not self._busy.acquire(blocking=False):
             raise HTTPException(409, "다른 제품을 배우는 중이에요. 끝난 뒤 다시 눌러 주세요")
         self._learning[product] = {"done": 0, "total": len(pictures)}
-        threading.Thread(target=self._learn, args=(product, pictures, imgsz), daemon=True).start()
+        threading.Thread(target=self._learn, args=(product, pictures, imgsz, area),
+                         daemon=True).start()
 
-    def _learn(self, product: int, pictures: list[Path], imgsz: int) -> None:
+    def _learn(self, product: int, pictures: list[Path], imgsz: int,
+               area: list[float] | None) -> None:
         folder, state = self.root / str(product), self._learning[product]
         started = time.time()
         try:
             inspector = _inspector()(verbose=False)
-            made = inspector.train([str(p) for p in pictures], imgsz=imgsz, project=folder,
-                                   name="new", on_progress=lambda i, n: state.update(done=i))
-            info = {"pictures": len(pictures), "imgsz": imgsz, "when": time.time(),
+            made = inspector.train([str(p) for p in pictures], imgsz=imgsz, area=area,
+                                   project=folder, name="new",
+                                   on_progress=lambda i, n: state.update(done=i, total=n))
+            info = {"pictures": len(pictures), "imgsz": imgsz, "area": area, "when": time.time(),
                     "seconds": round(time.time() - started, 1), "files": [p.name for p in pictures]}
             (folder / "info.json").write_text(json.dumps(info, ensure_ascii=False),
                                               encoding="utf-8")
@@ -199,8 +202,10 @@ def router(products: Products, decode, save, unique, thumbnail) -> APIRouter:
         return path
 
     @api.get("/{product}/good/{name}")
-    def small(product: int, name: str):
+    def small(product: int, name: str, w: int = 240):
         path = picture(product, name)
+        if w > 240:                                     # the one being framed, as it is
+            return FileResponse(path)
         data = thumbnail(str(path), path.stat().st_mtime_ns, 240)
         if data is None:
             return FileResponse(path)
@@ -213,8 +218,16 @@ def router(products: Products, decode, save, unique, thumbnail) -> APIRouter:
         return products.describe(product)
 
     @api.post("/{product}/learn")
-    def learn(product: int, imgsz: int = Form(448)):
-        products.learn(product, imgsz)
+    def learn(product: int, imgsz: int = Form(448), area: str = Form("")):
+        """``area``: the part to look at, "x1,y1,x2,y2", each a share of the picture."""
+        try:
+            part = [min(max(float(v), 0.0), 1.0) for v in area.split(",")] if area else None
+            if part and not (len(part) == 4 and part[2] - part[0] > 0.02
+                             and part[3] - part[1] > 0.02):
+                raise ValueError
+        except ValueError:
+            raise HTTPException(400, "볼 부분을 읽지 못했어요") from None
+        products.learn(product, imgsz, part)
         return products.describe(product)
 
     @api.post("/{product}/check")

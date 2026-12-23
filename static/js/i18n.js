@@ -12,6 +12,11 @@
     "로봇": "Robot", "따라갈 클래스": "the class to follow", "안 보이면 둘 다 0이에요": "both 0 when it is not seen", "전진 0~1, 회전 -1(왼쪽)~1(오른쪽)": "forward 0 to 1, turn -1 (left) to 1 (right)",
     "ROS 2 — 카메라 토픽에서 찾아 /cmd_vel로": "ROS 2: from the camera's topic to /cmd_vel",
     // inspection from good pictures only (/inspect)
+    "볼 부분 정하기": "Choose the part to look at", "검사로 돌아가기": "Back to inspecting", "전체 보기": "Whole picture", "점선을 채우게 놓아요": "Fill the dashed line with the product",
+    "틀 안쪽만 배우고 검사해요. 제품이 틀의 80%쯤을 채워야 잘 찾아요. 끌면 틀이 바뀌어요.": "Only inside the frame is learnt and inspected. The product should fill about 80% of it. Drag to change the frame.",
+    "제품만 들어오게 끌어서 틀을 정해요. 화면에 비해 제품이 작으면 불량을 놓쳐요.": "Drag a frame around the product. When it is small in the picture, defects are missed.",
+    "한 장 찍기": "Take one", "3초마다 한 장씩": "One every 3 seconds", "{0}초 뒤 찍어요 · 누르면 멈춰요": "Next in {0} s · press to stop",
+    "한 장 찍을 때마다 제품을 조금씩 옮기거나 돌려요. 스페이스바로도 찍혀요.": "Move or turn the product a little between pictures. The space bar takes one too.",
     "빼기": "Remove", "웹캠 끄기": "Turn the webcam off", "검사": "Inspect", "불량만 가려내면 되나요?": "Only need to catch defects?", "정상 사진만 30장쯤 있으면 라벨 없이 바로 돼요.": "About 30 pictures of good products, and no labels.", "정상 사진으로 검사하기": "Inspect from good pictures",
     "정상 사진으로 검사": "Inspect from good pictures", "정상 사진으로 검사 — easydetect lab": "Inspect — easydetect lab",
     "처음으로": "Back to the lab", "제품": "Product", "새 제품": "New product", "제품 이름": "Name of the product", "내 제품": "My product", "아직 없어요": "None yet",

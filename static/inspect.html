@@ -22,7 +22,9 @@
   .cam{margin-top:8px;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:4/3}
   .cam video{width:100%;height:100%;object-fit:cover;display:block}
   .shoot{user-select:none;touch-action:none;margin-top:8px}
-  .shoot.on{background:#B4451C;color:#fff;border-color:#B4451C}
+  .cam.snap video{animation:snap .3s}
+  @keyframes snap{from{filter:brightness(2.2)}}
+  @media (prefers-reduced-motion:reduce){.cam.snap video{animation:none}}
   .verdict{display:flex;align-items:baseline;gap:14px;padding:14px 18px;flex-shrink:0;border-bottom:1px solid var(--line-soft)}
   .verdict b{font-size:clamp(28px,3.4vw,44px);font-weight:800;letter-spacing:-.03em;line-height:1.1}
   .verdict span{color:var(--ink2);font-size:13.5px}
@@ -32,6 +34,15 @@
   .look > img{max-width:100%;max-height:100%;border-radius:8px;display:block;min-height:0}
   .look .dropzone{width:min(520px,100%);padding:44px 20px;background:var(--panel)}
   .look .dropzone b{font-size:15px}
+  .frame{position:relative;max-width:100%;max-height:100%;display:grid;touch-action:none;cursor:crosshair;overflow:hidden;border-radius:8px}
+  .frame img{max-width:100%;max-height:calc(100vh - 260px);display:block;user-select:none;-webkit-user-drag:none}
+  .frame i{position:absolute;border:3px solid var(--acc);box-shadow:0 0 0 4000px rgba(20,24,28,.62);pointer-events:none}
+  .frame i::before{content:"";position:absolute;inset:10%;border:2px dashed rgba(255,255,255,.9)}
+  .frame i::after{content:attr(data-say);position:absolute;left:10%;right:10%;top:calc(10% + 8px);text-align:center;color:#fff;font:700 15px/1.35 var(--sans);text-shadow:0 1px 6px #000}
+  .cam{position:relative}
+  .cam i{position:absolute;border:2px solid #fff;box-shadow:0 0 0 2000px rgba(20,24,28,.5);pointer-events:none}
+  .tip{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line-soft);font-size:13.5px;font-weight:600;color:var(--ink);flex-shrink:0}
+  .tip .db{margin-left:auto;flex:none}
   .strip{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;border-top:1px solid var(--line-soft);flex-shrink:0}
   .strip:empty{display:none}
   .strip button{position:relative;flex:none;width:84px;height:84px;border-radius:10px;overflow:hidden;border:3px solid var(--ok);padding:0;background:var(--panel2);cursor:pointer}
@@ -66,8 +77,10 @@
         <label class="dropzone compact"><input id="good-in" type="file" accept="image/*" multiple>
           <b data-drop>정상 제품 사진 고르기</b><span>30장쯤, 검사할 때와 같은 자리에서 찍어요</span></label>
         <div class="row" style="margin-top:8px"><button class="db" id="shoot-on">웹캠으로 찍기</button></div>
-        <div class="cam" id="shoot-cam" hidden><video id="shoot-video" autoplay playsinline muted></video></div>
-        <button class="db go block shoot" id="shoot" hidden>누르고 있는 동안 찍기</button>
+        <div class="cam" id="shoot-cam" hidden><video id="shoot-video" autoplay playsinline muted></video><i id="cam-frame" hidden></i></div>
+        <div id="shots" hidden><button class="db go block shoot" id="shoot">한 장 찍기</button>
+          <button class="db block" id="auto" style="margin-top:6px">3초마다 한 장씩</button>
+          <div class="hint">한 장 찍을 때마다 제품을 조금씩 옮기거나 돌려요. 스페이스바로도 찍혀요.</div></div>
         <div class="goods" id="goods"></div>
       </div>
 
@@ -94,11 +107,13 @@
     <div class="ph tools">
       <span>3. 검사하기</span><span class="grow"></span>
       <label class="db sm" id="pick" hidden>사진 고르기<input id="check-in" type="file" accept="image/*" multiple hidden></label>
+      <button class="db sm" id="framing" hidden>볼 부분 정하기</button>
       <button class="db sm" id="live" disabled>웹캠으로 검사</button>
       <span class="range" style="width:210px"><label for="strict" class="small dim">엄격함</label>
         <input id="strict" type="range" min="0.6" max="1.6" step="0.05" value="1" disabled><output id="strict-out">1.00</output></span>
     </div>
     <div class="verdict" id="verdict" hidden><b></b><span></span><button class="db sm" id="is-good" hidden>이건 정상이에요</button></div>
+    <div class="tip" id="tip" hidden><span></span><button class="db sm" id="whole" type="button">전체 보기</button></div>
     <div class="look" id="look"></div>
     <div class="strip" id="strip"></div>
   </section>
@@ -113,8 +128,10 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const SPEED = { 224: "큰 불량을 빨리 봐요. 라즈베리파이나 웹캠에 알맞아요.", 448: "대부분의 제품에 알맞아요.", 672: "아주 작은 흠집까지 봐요. 한 장에 몇 배 더 걸려요." };
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
+/* the part to look at, as shares of the picture; kept for each product in this browser until it is learnt */
+let area = null, framing = false, from = null;
 let products = [], now = null, size = 448, seen = [], at = -1, toastTimer = null, polling = null;
-let shootStream = null, liveStream = null, shooting = null, shots = [];
+let shootStream = null, liveStream = null;
 
 function notify(text, error = false, ms = 2800) {
   const t = $("toast"); t.textContent = text;
@@ -135,7 +152,7 @@ async function load(id = now?.id ?? Number(store.get("inspect"))) {
   products = await api("");
   const keep = products.find((p) => p.id === id) || products[products.length - 1];
   now = keep ? await api(`/${keep.id}`) : null;
-  if (now) store.set("inspect", now.id);
+  if (now) { store.set("inspect", now.id); try { area = JSON.parse(store.get(`inspect.area.${now.id}`)) ?? now.learnt?.area ?? null; } catch { area = null; } } else area = null;
   render();
 }
 
@@ -159,6 +176,8 @@ function render() {
   else if (now?.learnt) { m.className = "msg ok"; m.textContent = T`정상 사진 ${now.learnt.pictures}장을 배웠어요 (${Math.round(now.learnt.seconds)}초)`; }
   else m.textContent = n && n < 5 ? T("5장은 있어야 배울 수 있어요") : n >= 5 && n < 30 ? T("이대로도 되지만 30장쯤이면 더 정확해요") : "";
   const ready = !!now?.learnt;
+  $("framing").hidden = !n; $("framing").textContent = T(framing ? "검사로 돌아가기" : "볼 부분 정하기"); $("framing").disabled = framing && !ready;
+  $("cam-frame").hidden = !area; if (area) place($("cam-frame"));
   $("pick").hidden = !ready || !seen.length; $("live").disabled = !ready; $("strict").disabled = !ready;
   $("use").hidden = !ready;
   if (ready) {
@@ -169,7 +188,26 @@ function render() {
 }
 
 /* what the wide panel shows: a result, a place to drop pictures, or how it works */
+const place = (el) => { const [x1, y1, x2, y2] = area; Object.assign(el.style, { left: `${x1 * 100}%`, top: `${y1 * 100}%`, width: `${(x2 - x1) * 100}%`, height: `${(y2 - y1) * 100}%` }); };
+function setArea(a) { area = a; if (now) store.set(`inspect.area.${now.id}`, JSON.stringify(a)); $("cam-frame").hidden = !a; if (a) place($("cam-frame")); }
+/* the last good picture with the frame on it: drag to say where the product is */
+function showFrame() {
+  const src = `api/inspect/${now.id}/good/${encodeURIComponent(now.files[now.files.length - 1])}?w=1280`;
+  if ($("look").querySelector(".frame img")?.getAttribute("src") !== src) $("look").innerHTML = `<div class="frame"><img alt="" src="${src}"><i></i></div>`;
+  const i = $("look").querySelector(".frame i"); i.hidden = !area; i.dataset.say = T("점선을 채우게 놓아요"); if (area) place(i);
+  $("tip").firstElementChild.textContent = T(area ? "틀 안쪽만 배우고 검사해요. 제품이 틀의 80%쯤을 채워야 잘 찾아요. 끌면 틀이 바뀌어요." : "제품만 들어오게 끌어서 틀을 정해요. 화면에 비해 제품이 작으면 불량을 놓쳐요.");
+  $("whole").hidden = !area;
+}
+$("look").addEventListener("pointerdown", (e) => { const f = e.target.closest(".frame"); if (!f) return; e.preventDefault(); from = [f, ...spot(f, e)]; f.setPointerCapture(e.pointerId); });
+$("look").addEventListener("pointermove", (e) => { if (!from) return; const [f, x, y] = from, [a, b] = spot(f, e); area = [Math.min(x, a), Math.min(y, b), Math.max(x, a), Math.max(y, b)]; const i = f.querySelector("i"); i.hidden = false; place(i); });
+["pointerup", "pointercancel"].forEach((n) => $("look").addEventListener(n, () => { if (!from) return; from = null; setArea(area && area[2] - area[0] > .05 && area[3] - area[1] > .05 ? area : null); render(); }));
+const spot = (f, e) => { const r = f.getBoundingClientRect(); return [Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1), Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1)]; };
+$("whole").onclick = () => { setArea(null); render(); };
+$("framing").onclick = () => { stopLive(); framing = !framing; render(); };
+
 function show() {
+  const wanted = now?.files?.length && !liveStream && (framing || !now.learnt); $("tip").hidden = !wanted;
+  if (wanted) { $("verdict").hidden = true; showFrame(); return; }
   const item = seen[at], v = $("verdict");
   $("strip").innerHTML = seen.map((s, i) => s.live ? "" : `<button data-i="${i}" class="${s.ok ? "" : "ng"}${i === at ? " on" : ""}" title="${esc(s.name)}"><img alt="" src="${s.url}"><span>${T(s.ok ? "정상" : "불량")} ${s.score.toFixed(2)}</span></button>`).join("");
   if (item) {
@@ -229,7 +267,7 @@ $("sizes").onclick = (e) => {
   $("size-hint").textContent = T(SPEED[size]);
 };
 $("learn").onclick = async () => {
-  try { now = { ...now, ...await api(`/${now.id}/learn`, { method: "POST", body: form([["imgsz", size]]) }) }; stopLive(); render(); poll(); }
+  try { now = { ...now, ...await api(`/${now.id}/learn`, { method: "POST", body: form([["imgsz", size], ["area", area ? area.map((v) => v.toFixed(4)).join() : ""]]) }) }; stopLive(); render(); poll(); }
   catch (e) { notify(e.message, true, 6000); }
 };
 function poll() {
@@ -238,7 +276,7 @@ function poll() {
   polling = setTimeout(async () => {
     const id = now.id;
     try { const next = await api(`/${id}`); if (now?.id !== id) return; now = next; } catch { /* asked again */ }
-    if (!now.learning && now.learnt) { clearSeen(); notify(T("다 배웠어요. 이제 검사해 봐요")); }
+    if (!now.learning && now.learnt) { framing = false; clearSeen(); notify(T("다 배웠어요. 이제 검사해 봐요")); }
     render(); poll();
   }, 500);
 }
@@ -250,7 +288,7 @@ async function check(blob, name, live = false) {
 }
 async function checkAll(files) {
   if (!now?.learnt) { notify(T("먼저 정상 사진을 배우게 해 주세요"), true); return; }
-  stopLive();
+  stopLive(); framing = false;
   for (const f of files) {
     try { seen.push(await check(f, f.name)); at = seen.length - 1; render(); } catch (e) { notify(`${f.name}: ${e.message}`, true); }
   }
@@ -294,29 +332,32 @@ const grab = (video) => new Promise((done) => {
 $("shoot-on").onclick = async () => {
   if (shootStream) {
     shootStream.getTracks().forEach((t) => t.stop()); shootStream = null;
-    $("shoot-cam").hidden = $("shoot").hidden = true; $("shoot-on").textContent = T("웹캠으로 찍기"); return;
+    stopAuto(); $("shoot-cam").hidden = $("shots").hidden = true; $("shoot-on").textContent = T("웹캠으로 찍기"); return;
   }
   stopLive();
-  try { $("shoot-cam").hidden = false; shootStream = await camera($("shoot-video")); $("shoot").hidden = false; $("shoot-on").textContent = T("웹캠 끄기"); }
+  try { $("shoot-cam").hidden = false; shootStream = await camera($("shoot-video")); $("shots").hidden = false; $("shoot-cam").style.aspectRatio = `${$("shoot-video").videoWidth} / ${$("shoot-video").videoHeight}`;
+    if (!area) { const v = $("shoot-video"), s = Math.min(1, .86 * v.videoHeight / v.videoWidth) / 2; await ensure(); setArea([.5 - s, .07, .5 + s, .93]); }
+    $("shoot-on").textContent = T("웹캠 끄기"); }
   catch (e) { $("shoot-cam").hidden = true; notify(T("웹캠을 열지 못했어요: ") + (e.message || e.name), true); }
 };
+/* one picture a press (or the space bar), so there is time to move the product;
+   or one every three seconds, with both hands free */
+let shotTimer = null, sending = Promise.resolve();
 async function snap() {
-  if (!$("shoot-video").videoWidth) return;
-  const blob = await grab($("shoot-video"));
-  shots.push([blob, `cam_${Date.now()}_${shots.length}.jpg`]); $("shoot").textContent = T`${shots.length}장 찍었어요`;
+  if (!shootStream || !$("shoot-video").videoWidth) return;
+  const blob = await grab($("shoot-video")), cam = $("shoot-cam");
+  cam.classList.remove("snap"); void cam.offsetWidth; cam.classList.add("snap");
+  sending = sending.then(() => addGood([[blob, `cam_${Date.now()}.jpg`]])).catch((e) => notify(e.message, true));
 }
-$("shoot").addEventListener("pointerdown", (e) => {
-  e.preventDefault(); if (shooting) return;
-  shots = []; $("shoot").classList.add("on"); snap(); shooting = setInterval(snap, 400);
-});
-["pointerup", "pointerleave", "pointercancel"].forEach((t) => $("shoot").addEventListener(t, async () => {
-  if (!shooting) return;
-  clearInterval(shooting); shooting = null; $("shoot").classList.remove("on");
-  await new Promise((r) => setTimeout(r, 200));
-  $("shoot").textContent = T("누르고 있는 동안 찍기");
-  const taken = shots; shots = [];
-  if (taken.length) try { await addGood(taken); notify(T`${taken.length}장 넣었어요`); } catch (e) { notify(e.message, true); }
-}));
+function stopAuto() { clearInterval(shotTimer); shotTimer = null; $("auto").textContent = T("3초마다 한 장씩"); $("auto").classList.remove("on"); }
+$("shoot").onclick = snap;
+$("auto").onclick = () => {
+  if (shotTimer) { stopAuto(); return; }
+  let left = 3; const say = () => { $("auto").textContent = T`${left}초 뒤 찍어요 · 누르면 멈춰요`; };
+  shotTimer = setInterval(() => { left -= 1; if (!left) { snap(); left = 3; } say(); }, 1000);
+  $("auto").classList.add("on"); say();
+};
+addEventListener("keydown", (e) => { if (e.code === "Space" && shootStream && !e.target.closest("input, button, a, select")) { e.preventDefault(); snap(); } });
 function stopLive() {
   if (!liveStream) return;
   liveStream.getTracks().forEach((t) => t.stop()); liveStream = null;
@@ -325,6 +366,7 @@ function stopLive() {
 }
 $("live").onclick = async () => {
   if (liveStream) { stopLive(); return; }
+  framing = false;
   if (shootStream) $("shoot-on").click();
   try { liveStream = await camera($("live-video")); } catch (e) { notify(T("웹캠을 열지 못했어요: ") + (e.message || e.name), true); return; }
   $("live").textContent = T("웹캠 끄기"); $("live").classList.add("on");
