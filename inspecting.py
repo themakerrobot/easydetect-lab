@@ -11,9 +11,11 @@ import contextlib
 import json
 import re
 import shutil
+import tempfile
 import threading
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 from easydetect.utils.imageio import imread
 from fastapi import APIRouter, Form, HTTPException, UploadFile
@@ -73,8 +75,9 @@ class Products:
     def describe(self, product: int) -> dict:
         folder = self.folder(product)
         pictures = self.pictures(product)
+        name = json.loads((folder / "product.json").read_text(encoding="utf-8"))["name"]
         out = {"id": product, "good": len(pictures), "learnt": None,
-               "name": json.loads((folder / "product.json").read_text(encoding="utf-8"))["name"],
+               "name": name, "file": file_name(name),
                "learning": self._learning.get(product)}
         model = folder / "best.npz"
         if model.is_file():
@@ -154,6 +157,11 @@ class Products:
         shutil.rmtree(folder)
 
 
+def file_name(name: str) -> str:
+    """A product's name as its file's: what a folder or a line of code cannot take, out."""
+    return re.sub(r'[\\/:*?"<>|]+', "_", name) + ".npz"
+
+
 def _inspector():
     try:
         from easydetect import Inspector
@@ -180,6 +188,15 @@ def router(products: Products, decode, save, unique, thumbnail) -> APIRouter:
     def one(product: int):
         return {**products.describe(product),
                 "files": [p.name for p in products.pictures(product)]}
+
+    @api.post("/{product}/name")
+    def rename(product: int, name: str = Form("")):
+        products.folder(product)
+        name = re.sub(r"\s+", " ", name).strip()[:60]
+        if not name:
+            raise HTTPException(400, "이름을 적어 주세요")
+        products.rename(product, name)
+        return products.describe(product)
 
     @api.delete("/{product}")
     def remove(product: int):
@@ -238,6 +255,10 @@ def router(products: Products, decode, save, unique, thumbnail) -> APIRouter:
         products.learn(product, imgsz, part)
         return products.describe(product)
 
+    def in_range(strict: float) -> None:
+        if not 0.2 <= strict <= 5:
+            raise HTTPException(400, "엄격함은 0.2에서 5 사이예요")
+
     @api.post("/{product}/check")
     def check(product: int, image: UploadFile = None, strict: float = Form(1.0),
               live: bool = Form(False)):
@@ -245,8 +266,7 @@ def router(products: Products, decode, save, unique, thumbnail) -> APIRouter:
 
         started = time.perf_counter()
         frame = decode(image)
-        if not 0.2 <= strict <= 5:
-            raise HTTPException(400, "엄격함은 0.2에서 5 사이예요")
+        in_range(strict)
         try:
             result = products.check(product, frame, strict, live)
         except HTTPException:
@@ -265,11 +285,20 @@ def router(products: Products, decode, save, unique, thumbnail) -> APIRouter:
             "X-Result": json.dumps({**result.summary(), "ms": round(ms)})})
 
     @api.get("/{product}/download")
-    def download(product: int):
+    def download(product: int, strict: float = 1.0):
+        """What was learnt, with the strictness set on the page in its limit."""
+        in_range(strict)
         path = products.folder(product) / "best.npz"
         if not path.is_file():
             raise HTTPException(404, "아직 배운 것이 없어요")
-        name = re.sub(r'[\\/:*?"<>|]+', "_", products.describe(product)["name"])
-        return FileResponse(path, filename=f"{name}.npz")
+        name = file_name(products.describe(product)["name"])
+        if strict == 1:
+            return FileResponse(path, filename=name)
+        with tempfile.TemporaryDirectory() as folder:
+            inspector = _inspector()(path, verbose=False)
+            inspector.limit /= strict
+            data = inspector.save(Path(folder) / "best.npz").read_bytes()
+        return Response(data, media_type="application/octet-stream", headers={
+            "Content-Disposition": f"attachment; filename*=utf-8''{quote(name)}"})
 
     return api

@@ -84,7 +84,10 @@
     <div class="pb">
       <div class="row" style="flex-wrap:nowrap">
         <select class="inp" id="product" aria-label="제품" style="flex:1;min-width:0"></select>
+      </div>
+      <div class="row seg full" style="margin-top:8px">
         <button class="db" id="new">새 제품</button>
+        <button class="db" id="rename" disabled>이름 바꾸기</button>
         <button class="db danger" id="remove" disabled>삭제</button>
       </div>
 
@@ -169,14 +172,14 @@ async function load(id = now?.id ?? Number(store.get("inspect"))) {
   products = await api("");
   const keep = products.find((p) => p.id === id) || products[products.length - 1];
   now = keep ? await api(`/${keep.id}`) : null;
-  if (now) { store.set("inspect", now.id); try { area = JSON.parse(store.get(`inspect.area.${now.id}`)) ?? now.learnt?.area ?? null; } catch { area = null; } } else area = null;
+  if (now) { $("strict").value = store.get(`inspect.strict.${now.id}`) || 1; showStrict(); store.set("inspect", now.id); try { area = JSON.parse(store.get(`inspect.area.${now.id}`)) ?? now.learnt?.area ?? null; } catch { area = null; } } else area = null;
   render();
 }
 
 function render() {
   $("product").innerHTML = products.length ? products.map((p) => `<option value="${p.id}" data-no-i18n>${esc(p.name)}</option>`).join("") : `<option>${T("아직 없어요")}</option>`;
   if (now) $("product").value = now.id;
-  $("product").disabled = !products.length; $("remove").disabled = !now;
+  $("product").disabled = !products.length; $("remove").disabled = $("rename").disabled = !now;
   const n = now?.good || 0, busy = now?.learning && now.learning.total;
   $("count").textContent = n ? T`${n}장` : "";
   $("goods").innerHTML = (now?.files || []).slice().reverse().map((f) => `<div><img loading="lazy" alt="" src="api/inspect/${now.id}/good/${encodeURIComponent(f)}">
@@ -198,12 +201,14 @@ function render() {
   $("pick").hidden = !ready || !seen.length; $("live").disabled = !ready; $("strict").disabled = !ready;
   $("use").hidden = !ready;
   if (ready) {
-    $("download").href = `api/inspect/${now.id}/download`;
-    $("code").textContent = `from easydetect import Inspector\n\ncheck = Inspector("${now.name}.npz")\nfor r in check(0, stream=True):   # ${T("웹캠")}\n    print(r.ok, r.score)`;
+    fileLink();
+    $("code").textContent = `from easydetect import Inspector\n\ncheck = Inspector("${now.file}")\nfor r in check(0, stream=True):   # ${T("웹캠")}\n    print(r.ok, r.score)`;
   }
   show();
 }
 
+/* the file has the strictness in it */
+const fileLink = () => { if (!now) return; $("download").href = `api/inspect/${now.id}/download?strict=${$("strict").value}`; $("download").download = now.file; };
 /* what the wide panel shows: a result, a place to drop pictures, or how it works */
 const place = (el) => { const [x1, y1, x2, y2] = area || [0, 0, 1, 1]; el.dataset.say = T("점선을 채우게 놓아요"); if (!el.children.length) el.innerHTML = '<u style="left:0;top:0"></u><u style="left:100%;top:0"></u><u style="left:0;top:100%"></u><u style="left:100%;top:100%"></u>'; Object.assign(el.style, { left: `${x1 * 100}%`, top: `${y1 * 100}%`, width: `${(x2 - x1) * 100}%`, height: `${(y2 - y1) * 100}%` }); };
 function setArea(a) { area = a; if (now) store.set(`inspect.area.${now.id}`, JSON.stringify(a)); place($("cam-frame")); }
@@ -292,9 +297,12 @@ async function ensure() {
 }
 async function addGood(files, stored = () => {}) {                      // [[blob, name], …]
   await ensure();
-  for (let k = 0; k < files.length; k += 20)
-    now.good = (await api(`/${now.id}/good`, { method: "POST", body: form(files.slice(k, k + 20).map((f) => ["files", f])) })).good;
-  stored(); await load();
+  const mine = now.id;                              // the product they are of, whatever is chosen meanwhile
+  for (let k = 0; k < files.length; k += 20) {
+    const { good } = await api(`/${mine}/good`, { method: "POST", body: form(files.slice(k, k + 20).map((f) => ["files", f])) });
+    if (now?.id === mine) now.good = good;
+  }
+  stored(); if (now?.id === mine) await load();
 }
 $("good-in").onchange = async (e) => {
   const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
@@ -305,14 +313,20 @@ $("goods").onclick = async (e) => {
   const b = e.target.closest("[data-file]"); if (!b) return;
   try { await api(`/${now.id}/good/${encodeURIComponent(b.dataset.file)}`, { method: "DELETE" }); await load(); } catch (err) { notify(err.message, true); }
 };
-$("product").onchange = async (e) => { stopLive(); clearSeen(); await load(Number(e.target.value)); poll(); };
+/* another product: the webcam off and its last pictures stored, before anything changes */
+async function leave() { stopLive(); if (shootStream) await $("shoot-on").onclick(); await sending; clearSeen(); }
+$("product").onchange = async (e) => { const id = Number(e.target.value); await leave(); await load(id); poll(); };
+$("rename").onclick = async () => {
+  const name = prompt(T("제품 이름"), now.name); if (name === null || !name.trim()) return;
+  try { await api(`/${now.id}/name`, { method: "POST", body: form([["name", name]]) }); await load(); } catch (e) { notify(e.message, true); }
+};
 $("new").onclick = async () => {
   const name = prompt(T("제품 이름")); if (name === null) return;
-  try { const made = await api("", { method: "POST", body: form([["name", name]]) }); stopLive(); clearSeen(); await load(made.id); } catch (e) { notify(e.message, true); }
+  try { await leave(); const made = await api("", { method: "POST", body: form([["name", name]]) }); await load(made.id); } catch (e) { notify(e.message, true); }
 };
 $("remove").onclick = async () => {
   if (!now || !confirm(T`"${now.name}"의 정상 사진과 배운 것을 지워요. 되돌릴 수 없어요.`)) return;
-  try { await api(`/${now.id}`, { method: "DELETE" }); stopLive(); clearSeen(); now = null; await load(); } catch (e) { notify(e.message, true); }
+  try { await leave(); await api(`/${now.id}`, { method: "DELETE" }); now = null; await load(); } catch (e) { notify(e.message, true); }
 };
 $("sizes").onclick = (e) => {
   const b = e.target.closest("[data-size]"); if (!b) return;
@@ -354,7 +368,8 @@ async function checkAll(files) {
 }
 $("check-in").onchange = (e) => { const files = [...e.target.files]; e.target.value = ""; checkAll(files); };
 $("strip").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) { at = Number(b.dataset.i); show(); } };
-$("strict").oninput = () => { $("strict-out").textContent = Number($("strict").value).toFixed(2); };
+const showStrict = () => { $("strict-out").textContent = Number($("strict").value).toFixed(2); fileLink(); };
+$("strict").oninput = () => { if (now) store.set(`inspect.strict.${now.id}`, $("strict").value); showStrict(); };
 $("strict").onchange = async () => {                 // the pictures already looked at, again
   if (liveStream || !seen.length) return;
   const old = seen;
@@ -397,10 +412,10 @@ $("shoot-on").onclick = async () => {
   }
   stopLive();
   try {
-    shootStream = await camera($("shoot-video")); await ensure();
+    shootStream = await camera($("shoot-video")); const mine = shootStream; mine.getVideoTracks()[0].onended = () => { if (shootStream === mine) { $("shoot-on").onclick(); notify(T("웹캠 연결이 끊겼어요"), true); } }; await ensure();
     if (!area) setArea(frameOf(1, $("shoot-video").videoWidth, $("shoot-video").videoHeight));
     $("shoot-on").textContent = T("웹캠 끄기"); render();
-  } catch (e) { shootStream = null; render(); notify(T("웹캠을 열지 못했어요: ") + (e.message || e.name), true); }
+  } catch (e) { shootStream = null; render(); notify(camWhy(e), true); }
 };
 /* is this almost the picture before it? 24 x 24 greys of the frame, light evened out */
 let lastShot = null, fromCam = false;      // fromCam: learnt from the webcam, so it inspects next
@@ -441,7 +456,7 @@ $("live").onclick = async () => {
   if (liveStream) { stopLive(); return; }
   framing = false;
   if (shootStream) $("shoot-on").click();
-  try { liveStream = await camera($("live-video")); } catch (e) { notify(T("웹캠을 열지 못했어요: ") + (e.message || e.name), true); return; }
+  try { liveStream = await camera($("live-video")); const mine = liveStream; mine.getVideoTracks()[0].onended = () => { if (liveStream === mine) { stopLive(); notify(T("웹캠 연결이 끊겼어요"), true); } }; } catch (e) { notify(camWhy(e), true); return; }
   $("live").textContent = T("웹캠 끄기"); $("live").classList.add("on");
   while (liveStream) {
     try {

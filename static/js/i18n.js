@@ -23,7 +23,7 @@
     "한 장 찍을 때마다 제품을 조금씩 옮기거나 돌려요. 스페이스바로도 찍혀요.": "Move or turn the product a little between pictures. The space bar takes one too.",
     "빼기": "Remove", "웹캠 끄기": "Turn the webcam off", "검사": "Inspect", "불량만 가려내면 되나요?": "Only need to catch defects?", "정상 사진만 30장쯤 있으면 라벨 없이 바로 돼요.": "About 30 pictures of good products, and no labels.", "정상 사진으로 검사하기": "Inspect from good pictures",
     "정상 사진으로 검사": "Inspect from good pictures", "정상 사진으로 검사 — easydetect lab": "Inspect — easydetect lab",
-    "처음으로": "Back to the lab", "제품": "Product", "새 제품": "New product", "제품 이름": "Name of the product", "내 제품": "My product", "아직 없어요": "None yet",
+    "처음으로": "Back to the lab", "제품": "Product", "새 제품": "New product", "이름을 적어 주세요": "Type a name", "제품 이름": "Name of the product", "내 제품": "My product", "아직 없어요": "None yet",
     "1. 정상 사진 넣기": "1. Add good pictures", "정상 제품 사진 고르기": "Choose pictures of good products",
     "10장부터 되고 많을수록 정확해요. 검사할 때와 같은 자리에서 찍어요": "Ten will do, more is better. Take them where you will inspect", "웹캠으로 찍기": "Take them with the webcam",
     "2. 정상 배우기": "2. Learn what good is", "보통": "Normal", "꼼꼼하게": "Thorough", "정상 배우기": "Learn what good is", "다시 배우기": "Learn again",
@@ -231,7 +231,7 @@
     "처음 뜨는 인증서 경고에서 '고급 → 계속'을 눌러요": "On the certificate warning, choose 'Advanced → Continue' once",
     "카메라는 https나 localhost에서만 열려요. 서버를 --https-port 와 함께 켜 주세요.":
       "Browsers only open a camera on https or localhost. Start the server with --https-port.",
-    "카메라가 안 열려요: {0}": "The camera didn't open: {0}", "찾은 물체가 없어요": "Nothing found",
+    "찾은 물체가 없어요": "Nothing found",
     "내 학습 결과": "My runs", "등록된 모델": "Registered models", "COCO 사전학습 · 80 클래스": "COCO pretrained · 80 classes",
 
     // models
@@ -454,7 +454,7 @@
     "사진마다 클래스를 하나 붙여요. 사진을 고른 뒤 클래스를 누르거나 숫자 키를 눌러요.": "Each picture gets one class. Pick pictures, then click a class or press its number.",
     "사진이 아직 없어요. 왼쪽에서 사진을 넣거나 웹캠으로 찍어요": "No pictures yet. Add some on the left, or take them with the webcam",
     "여기 보일 사진이 없어요": "Nothing to show here", "웹캠 켜기": "Webcam on",
-    "웹캠을 열지 못했어요: ": "Could not open the webcam: ", "클래스 붙이기 ·": "give a class ·",
+    "웹캠을 열지 못했어요: ": "Could not open the webcam: ", "카메라가 막혀 있어요. 주소창에서 카메라를 허용한 뒤 다시 해 주세요": "The camera is blocked. Allow it in the address bar, then try again", "카메라를 찾지 못했어요. 연결을 확인해 주세요": "No camera found. Check that it is connected", "다른 앱이 카메라를 쓰고 있어요. 그 앱을 끄고 다시 해 주세요": "Another app is using the camera. Close it, then try again", "웹캠 연결이 끊겼어요": "The webcam was disconnected", "클래스 붙이기 ·": "give a class ·",
     "클래스 빼기": "No class", "클래스 빼기 ·": "no class ·", "클래스 없음": "No class",
     "클래스 없음 ({0})": "No class ({0})", "클릭으로 고르기 · Shift+클릭 범위 ·": "Click to pick · Shift+click a range ·",
     "사진마다 가장 큰 상자의 클래스 하나만 남기고 상자는 지워요 (라벨 파일 {0}개).\n되돌릴 수 없어요. 필요하면 먼저 데이터셋을 복제해 두세요.": "Each picture keeps its largest box's class and the boxes go ({0} label files).\nThis cannot be undone; duplicate the dataset first if you need it.",
@@ -595,5 +595,10 @@
   document.getElementById("langToggle")?.addEventListener("click", () => set(lang === "en" ? "ko" : "en"));
 
   window.T = T;
+  /* why a camera did not open, in words: every page's */
+  window.camWhy = ({ name = "", message = "" }) => /NotAllowed|Security/.test(name) ? T("카메라가 막혀 있어요. 주소창에서 카메라를 허용한 뒤 다시 해 주세요")
+    : /NotFound|Overconstrained/.test(name) ? T("카메라를 찾지 못했어요. 연결을 확인해 주세요")
+    : /NotReadable|Abort/.test(name) ? T("다른 앱이 카메라를 쓰고 있어요. 그 앱을 끄고 다시 해 주세요")
+    : T("웹캠을 열지 못했어요: ") + T(message || name);
   window.i18n = { get lang() { return lang; }, set, english };
 })();

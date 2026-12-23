@@ -2105,7 +2105,7 @@ $("cam-start").onclick = async () => {
     return;
   }
   try { camStream = await openCamera(); }
-  catch (e) { return say("cam-msg", T`카메라가 안 열려요: ${e.message}`, "err"); }
+  catch (e) { return say("cam-msg", camWhy(e), "err"); }
   const video = $("cam");
   video.srcObject = camStream; video.hidden = false; await video.play();
   $("cam-start").disabled = true; $("cam-stop").disabled = false;
@@ -2141,7 +2141,13 @@ $("cam-start").onclick = async () => {
 // a camera by its id (a laptop's cameras name no side); one just closed may be
 // busy for a moment on a phone: once more after half a second
 let camId = null;
+/* the camera chosen last; unplugged, it is said and the page is as before */
 async function openCamera() {
+  const stream = await askCamera();
+  stream.getVideoTracks()[0].onended = () => { if (camStream === stream) { stopCam(); say("cam-msg", "웹캠 연결이 끊겼어요", "err"); } };
+  return stream;
+}
+async function askCamera() {
   const video = camId ? { deviceId: { exact: camId }, width: 640 } : { width: 640 };
   try { return await navigator.mediaDevices.getUserMedia({ video }); }
   catch (e) {
@@ -2162,7 +2168,7 @@ $("cam-switch").onclick = async () => {
   camId = cams[(cams.findIndex((d) => d.deviceId === id) + 1) % cams.length].deviceId;
   camStream.getTracks().forEach((tr) => tr.stop());
   try { camStream = await openCamera(); }
-  catch (e) { camStream = null; return say("cam-msg", T`카메라가 안 열려요: ${e.message}`, "err"); }
+  catch (e) { camStream = null; return say("cam-msg", camWhy(e), "err"); }
   const video = $("cam"); video.srcObject = camStream; await video.play();   // the loop reads the new one
 };
 

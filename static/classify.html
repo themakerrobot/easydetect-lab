@@ -267,7 +267,8 @@ $("files-in").onchange = async (e) => {
 $("cam-on").onclick = async () => {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
-  } catch (e) { notify(T("웹캠을 열지 못했어요: ") + (e.message || e.name), true); return; }
+  } catch (e) { notify(camWhy(e), true); return; }
+  stream.getVideoTracks()[0].onended = () => { camOff(); notify(T("웹캠 연결이 끊겼어요"), true); };
   $("video").srcObject = stream; $("cam").hidden = $("shoot").hidden = false;
   $("cam-on").disabled = true; $("cam-off").disabled = false;
 };

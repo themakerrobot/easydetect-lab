@@ -96,6 +96,24 @@ def test_a_picture_added_later_asks_to_learn_again(inspecting):
     assert not client.get(f"/api/inspect/{product}").json()["learnt"]["stale"]
 
 
+def test_the_file_holds_the_strictness_and_the_name(inspecting, tmp_path):
+    from easydetect import Inspector
+
+    client = inspecting
+    product = learnt(client)
+    assert client.post(f"/api/inspect/{product}/name", data={"name": " "}).status_code == 400
+    named = client.post(f"/api/inspect/{product}/name", data={"name": '기판 A/"2"'}).json()
+    assert named["name"] == '기판 A/"2"' and named["file"] == "기판 A_2_.npz"
+    limits = []
+    for strict in (1, 1.25):
+        got = client.get(f"/api/inspect/{product}/download?strict={strict}")
+        assert got.status_code == 200 and "npz" in got.headers["content-disposition"]
+        (tmp_path / "x.npz").write_bytes(got.content)
+        limits.append(Inspector(tmp_path / "x.npz", verbose=False).limit)
+    assert limits[1] == pytest.approx(limits[0] / 1.25)
+    assert client.get(f"/api/inspect/{product}/download?strict=9").status_code == 400
+
+
 def test_what_cannot_be_done_is_said(inspecting):
     client = inspecting
     assert client.get("/inspect").status_code == 200
